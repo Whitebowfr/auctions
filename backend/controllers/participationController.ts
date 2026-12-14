@@ -3,28 +3,26 @@ import { Request, Response } from "express"
 import db from '../db.ts'
 
 type GetParticipantsParams = { enchereId: number };
-export const getParticipants = async (req: Request<GetParticipantsParams>, res: Response<Participation[] | ApiError>) => {
+export const getParticipants = (req: Request<GetParticipantsParams>, res: Response<Participation[] | ApiError>) => {
   const { enchereId } = req.params;
-
-  const parts: Participation[] = db.getAll('participation').filter((p: Participation) => p.enchereId === enchereId);
-
+  const parts: Participation[] = db.getAll('participation').filter((p) => p.enchereId === Number(enchereId)) as Participation[];
   res.json(parts);
 };
 
 type AddParticipantParams = { enchereId: number, clientId: number, localNumber: number, participationId?: number };
-export const addParticipant = async (req: Request<AddParticipantParams>, res: Response<Participation | ApiError>) => {
+export const addParticipant = (req: Request<AddParticipantParams>, res: Response<Participation | ApiError>) => {
   const { enchereId } = req.params;
   const { clientId, localNumber, participationId } = req.body;
-  if (!clientId) return res.status(400).json({ message: 'Client ID is required' });
+  if (!clientId) return res.status(400).json({ message: "L'identifiant du client est requis" });
 
   const enchere = db.getById('encheres', enchereId);
-  if (!enchere) return res.status(404).json({ message: 'Enchere not found' });
+  if (!enchere) return res.status(404).json({ message: 'Enchère introuvable' });
 
   const client = db.getById('clients', clientId);
-  if (!client) return res.status(404).json({ message: 'Client not found' });
+  if (!client) return res.status(404).json({ message: 'Client introuvable' });
 
-  const existing = db.getAll('participation').find((p: Participation) => p.enchereId === enchereId && p.client.id === clientId);
-  if (existing) return res.status(409).json({ message: 'Client is already a participant' });
+  const existing = db.getAll('participation').find((p) => p.enchereId === Number(enchereId) && p.client?.id === Number(clientId));
+  if (existing) return res.status(409).json({ message: 'Ce client participe déjà à cette enchère' });
 
   // Allow providing an explicit participation ID for transfer operations
   const insertObj: Partial<Participation> = { client, localNumber, enchereId, paid: PaymentStatus.Unpaid };
@@ -32,104 +30,60 @@ export const addParticipant = async (req: Request<AddParticipantParams>, res: Re
 
   const record = db.insert('participation', insertObj);
 
-  res.status(201).json(record);
+  res.status(201).json(record as Participation);
 };
 
-export const updateParticipant = async (req: Request<{ enchereId: number, clientId: number }>, res: Response<Participation | ApiError>) => {
+export const updateParticipant = (req: Request<{ enchereId: number, clientId: number }>, res: Response<Participation | ApiError>) => {
   const { enchereId, clientId } = req.params;
   const { localNumber } = req.body;
-  const participation = db.getAll('participation').find((p: Participation) => p.enchereId === enchereId && p.client.id === clientId);
-  if (!participation) return res.status(404).json({ message: 'Participant not found' } satisfies ApiError);
+  const participation = db.getAll('participation').find((p) => p.enchereId === Number(enchereId) && p.client?.id === Number(clientId));
+  if (!participation) return res.status(404).json({ message: 'Participant introuvable' } satisfies ApiError);
 
-  const updated = db.update('participation', participation.id, { local_number: localNumber || '' });
-  res.json(updated);
+  // Only touch localNumber when explicitly provided (e.g. notes-only updates leave it untouched)
+  const updates: Record<string, any> = {};
+  if (localNumber !== undefined) updates.localNumber = localNumber || '';
+  const updated = db.update('participation', participation.id!, updates);
+  res.json(updated as Participation);
 };
 
-export const removeParticipant = async (req: Request<{ enchereId: number, clientId: number }>, res: Response<{ message: string } | ApiError>) => {
+export const removeParticipant = (req: Request<{ enchereId: number, clientId: number }>, res: Response<{ message: string } | ApiError>) => {
   const { enchereId, clientId } = req.params;
 
-  const lotsBought = db.getAll('lots').filter((l: Lot) => l.enchereId === Number(enchereId) && l.soldTo.id === Number(clientId)).length;
+  const lotsBought = db.getAll('lots').filter((l: Lot) => l.enchereId === Number(enchereId) && l.soldToId === Number(clientId)).length;
 
   if (lotsBought > 0) {
-    console.log('[participationController:removeParticipant] aborting: participant has purchased lots');
-    return res.status(400).json({ message: 'Cannot remove participant who has purchased lots' } satisfies ApiError);
+    return res.status(400).json({ message: 'Impossible de retirer un participant ayant des lots adjugés' } satisfies ApiError);
   }
 
-  const participation = db.getAll('participation').find((p: Participation) => p.enchereId === Number(enchereId) && p.client.id === Number(clientId));
+  const participation = db.getAll('participation').find((p) => p.enchereId === Number(enchereId) && p.client?.id === Number(clientId));
 
   if (!participation) {
-    console.log('[participationController:removeParticipant] aborting: participant not found');
-    return res.status(404).json({ message: 'Participant not found' } satisfies ApiError);
+    return res.status(404).json({ message: 'Participant introuvable' } satisfies ApiError);
   }
 
-  db.remove('participation', participation.id);
+  db.remove('participation', participation.id!);
 
-  res.json({ message: 'Participant removed successfully' });
+  res.json({ message: 'Participant retiré avec succès' });
 };
-
-export const deleteClientWithParticipations = async (req: Request<{ clientId: number }>, res: Response<{ message: string, deletedParticipations: number } | ApiError>) => {
-  const { clientId } = req.params;
-  const numericClientId = Number(clientId);
-
-  console.log('[participationController:deleteClientWithParticipations] called with clientId:', clientId);
-
-  const client = db.getById('clients', numericClientId);
-  if (!client) {
-    console.log('[participationController:deleteClientWithParticipations] client not found');
-    return res.status(404).json({ message: 'Client not found' } satisfies ApiError);
-  }
-
-  // Optional: mirror removeParticipant behaviour – do not allow delete if lots purchased
-  const lotsBought = db
-    .getAll('lots')
-    .filter((l: Lot) => l.soldTo.id === numericClientId).length;
-
-  if (lotsBought > 0) {
-    console.log('[participationController:deleteClientWithParticipations] aborting, client has purchased lots:', lotsBought);
-    return res
-      .status(400)
-      .json({ message: 'Cannot delete client who has purchased lots' } satisfies ApiError);
-  }
-
-  // Delete all participations for this client
-  const allParticipations: Participation[] = db.getAll('participation');
-  const clientParticipations = allParticipations.filter(
-    (p) => p.client.id === numericClientId
-  );
-
-
-  clientParticipations.forEach((p) => {
-    db.remove('participation', p.id);
-  });
-
-  // Finally delete the client record itself
-  db.remove('clients', numericClientId);
-
-  return res.json({
-    message: 'Client and all participations deleted successfully',
-    deletedParticipations: clientParticipations.length
-  });
-};
-
 
 export const deleteParticipationById = (req: Request<{ id: number }>, res: Response<{ message: string } | ApiError>) => {
   const { id } = req.params;
   const force = req.query.force === 'true'
 
   const participation = db.getById('participation', id);
-  if (!participation) return res.status(404).json({ message: 'Participation not found' });
+  if (!participation) return res.status(404).json({ message: 'Participation introuvable' });
 
-  const clientId = participation.client.id;
+  const clientId = participation.client!.id;
   const enchereId = participation.enchereId;
 
-  const lotsBought = db.getAll('lots').filter(l => l.enchereId === Number(enchereId) && l.soldTo.id === Number(clientId)).length;
+  const lotsBought = db.getAll('lots').filter(l => l.enchereId === Number(enchereId) && l.soldToId === Number(clientId)).length;
 
   if (lotsBought > 0 && !force) {
-    return res.status(400).json({ message: 'Cannot remove participant who has purchased lots' });
+    return res.status(400).json({ message: 'Impossible de retirer un participant ayant des lots adjugés' });
   }
 
-  db.remove('participation', participation.id);
-  res.json({ message: 'Participation removed successfully' });
+  db.remove('participation', participation.id!);
+  res.json({ message: 'Participation supprimée avec succès' });
 };
 
 export const updatePaymentStatus = (req: Request<{ id: number }>, res: Response<Participation | ApiError>) => {
@@ -137,9 +91,9 @@ export const updatePaymentStatus = (req: Request<{ id: number }>, res: Response<
   const { paid } = req.body;
 
   const existing = db.getById('participation', id);
-  if (!existing) return res.status(404).json({ message: 'Participation not found' });
+  if (!existing) return res.status(404).json({ message: 'Participation introuvable' });
 
   // explicitly store null so "no bill" is distinguishable from false
   const updated = db.update('participation', id, { paid: paid === undefined ? null : paid });
-  res.json(updated);
+  res.json(updated as Participation);
 };

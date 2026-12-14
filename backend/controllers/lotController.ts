@@ -1,100 +1,83 @@
 import db from '../db.ts';
 import { Request, Response } from 'express';
+import { sortLotsByNumber } from '../utils/lotSorting.ts';
 
-export const getLotsForEnchere = async (req: Request<{ enchereId: number }>, res: Response<any>) => {
+/** Reads a field accepting both camelCase (current) and snake_case (legacy) payloads. */
+const pick = (body: any, camelKey: string, snakeKey: string) => body[camelKey] ?? body[snakeKey];
+
+export const getLotsForEnchere = (req: Request<{ enchereId: number }>, res: Response<any>) => {
   const { enchereId } = req.params;
-  const lots = db
-    .getAll('lots')
-    .filter(l => l.enchereId === Number(enchereId))
-    // sort by custom number if present (supports 9bis, 9ter)
-    .sort((a, b) => {
-      const parse = (val, fallback) => {
-        const raw = (val ?? fallback ?? '').toString().trim();
-        if (!raw) return { base: 0, suffixOrder: 0 };
-        const match = raw.match(/^(\d+)([a-zA-Z]*)$/);
-        if (!match) return { base: 0, suffixOrder: 0 };
-        const base = parseInt(match[1], 10);
-        const suffix = match[2].toLowerCase();
-        const map = { bis: 1, ter: 2, quater: 3 };
-        return { base, suffixOrder: map[suffix] || 0 };
-      };
-      const aParsed = parse(a.number, a.id);
-      const bParsed = parse(b.number, b.id);
-      if (aParsed.base !== bParsed.base) return aParsed.base - bParsed.base;
-      return aParsed.suffixOrder - bParsed.suffixOrder;
-    });
+  const lots = sortLotsByNumber(
+    db.getAll('lots').filter(l => l.enchereId === Number(enchereId))
+  );
   res.json(lots);
 };
 
-export const getLotById = async (req: Request<{ id: number }>, res: Response<any>) => {
+export const getLotById = (req: Request<{ id: number }>, res: Response<any>) => {
   const { id } = req.params;
   const lot = db.getById('lots', id);
-  if (!lot) return res.status(404).json({ message: 'Lot not found' });
+  if (!lot) return res.status(404).json({ message: 'Lot introuvable' });
   res.json(lot);
 };
 
-export const createLot = async (req: Request<{ enchereId: number }>, res: Response<any>) => {
+export const createLot = (req: Request<{ enchereId: number }>, res: Response<any>) => {
   const { enchereId } = req.params;
-  const { name, starting_price, number } = req.body;
-  if (!name) return res.status(400).json({ message: 'Name is required' });
+  const { name, number } = req.body;
+  const startingPrice = pick(req.body, 'startingPrice', 'starting_price');
+  if (!name) return res.status(400).json({ message: 'Le nom est requis' });
 
   const enchere = db.getById('encheres', enchereId);
-  if (!enchere) return res.status(404).json({ message: 'Enchere not found' });
+  if (!enchere) return res.status(404).json({ message: 'Enchère introuvable' });
 
   const record = db.insert('lots', {
-    enchere_id: Number(enchereId),
+    enchereId: Number(enchereId),
     name,
     number: number || null,
-    starting_price:
-      starting_price !== undefined && starting_price !== null
-        ? Number(starting_price)
-        : null,
-    sold_price: null,
-    sold_to: null
+    startingPrice: startingPrice != null ? Number(startingPrice) : null,
+    soldToId: null,
+    soldPrice: null
   });
   res.status(201).json(record);
 };
 
-export const updateLot = async (req: Request<{ id: number }>, res: Response<any>) => {
+export const updateLot = (req: Request<{ id: number }>, res: Response<any>) => {
   const { id } = req.params;
-  const { name, starting_price, number } = req.body;
-  if (!name) return res.status(400).json({ message: 'Name is required' });
+  const { name, number } = req.body;
+  const startingPrice = pick(req.body, 'startingPrice', 'starting_price');
+  if (!name) return res.status(400).json({ message: 'Le nom est requis' });
 
   const existing = db.getById('lots', id);
-  if (!existing) return res.status(404).json({ message: 'Lot not found' });
+  if (!existing) return res.status(404).json({ message: 'Lot introuvable' });
 
   const updated = db.update('lots', id, {
     name,
     number: number || existing.number || null,
-    starting_price:
-      starting_price !== undefined && starting_price !== null
-        ? Number(starting_price)
-        : existing.startingPrice ?? null
+    startingPrice: startingPrice != null ? Number(startingPrice) : existing.startingPrice ?? null
   });
   res.json(updated);
 };
 
-export const deleteLot = async (req: Request<{ id: number }>, res: Response<any>) => {
+export const deleteLot = (req: Request<{ id: number }>, res: Response<any>) => {
   const { id } = req.params;
   const ok = db.remove('lots', id);
-  if (!ok) return res.status(404).json({ message: 'Lot not found' });
-  res.json({ message: 'Lot deleted successfully' });
+  if (!ok) return res.status(404).json({ message: 'Lot introuvable' });
+  res.json({ message: 'Lot supprimé avec succès' });
 };
 
-export const markLotAsSold = async (req: Request<{ id: number }>, res: Response<any>) => {
+export const markLotAsSold = (req: Request<{ id: number }>, res: Response<any>) => {
   const { id } = req.params;
   const { clientId, soldPrice } = req.body;
-  if (!clientId || soldPrice === undefined) return res.status(400).json({ message: 'Participant ID and sold price are required' });
+  if (!clientId || soldPrice === undefined) return res.status(400).json({ message: "L'identifiant du participant et le prix de vente sont requis" });
 
   const lot = db.getById('lots', id);
-  if (!lot) return res.status(404).json({ message: 'Lot not found' });
+  if (!lot) return res.status(404).json({ message: 'Lot introuvable' });
 
-  // verify participant registered
-  const participation = db.getAll('participation').find(p => p.enchereId === lot.enchereId && p.client.id === Number(clientId));
-  if (!participation) return res.status(400).json({ message: 'Participant is not registered for this enchere' });
+  // The buyer must be a registered participant of this enchere
+  const participation = db.getAll('participation').find(p => p.enchereId === lot.enchereId && p.client?.id === Number(clientId));
+  if (!participation) return res.status(400).json({ message: "Le participant n'est pas inscrit à cette enchère" });
 
-  const updated = db.update('lots', id, { sold_to: Number(clientId), sold_price: Number(soldPrice) });
+  const updated = db.update('lots', id, { soldToId: Number(clientId), soldPrice: Number(soldPrice) });
   const client = db.getById('clients', clientId);
-  updated.soldTo = client;
+  if (updated) updated.soldTo = client;
   res.json(updated);
 };

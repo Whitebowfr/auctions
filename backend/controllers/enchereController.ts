@@ -1,12 +1,13 @@
-import db from '../db.ts'
+import db from '../db.ts';
+import { sortLotsByNumber } from '../utils/lotSorting.ts';
 import { Enchere, ApiError } from '../../types.ts'
 import { Request, Response } from 'express'
 
 /**
  * Get all encheres (auctions)
  */
-export const getEncheresList = async (_: any, res: Response<any[]>) => {
-  // Return a lightweight list for initial loading (id, name, date, address)
+export const getEncheresList = (_: any, res: Response<any[]>) => {
+  // Full list sorted by date, most recent first (the frontend uses this for the index page)
   const encheres = db.getAll('encheres')
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
   res.json(encheres);
@@ -15,7 +16,7 @@ export const getEncheresList = async (_: any, res: Response<any[]>) => {
 /**
  * Get all encheres with their participants, lots, and sales (aggregated view)
  */
-export const getAllEncheres = async (_: any, res: Response<Enchere[]>) => {
+export const getAllEncheres = (_: any, res: Response<Enchere[]>) => {
   const encheres = db.getAll('encheres').sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   res.json(encheres);
@@ -24,16 +25,16 @@ export const getAllEncheres = async (_: any, res: Response<Enchere[]>) => {
 /**
  * Get a single enchere by ID with all related data
  */
-export const getEnchereById = async (req: Request<{ id: number }>, res: Response<Enchere | ApiError>) => {
+export const getEnchereById = (req: Request<{ id: number }>, res: Response<Enchere | ApiError>) => {
   const { id } = req.params;
 
   // Get basic enchere data
   const enchere = db.getById('encheres', id);
 
-  if (!enchere) return res.status(404).json({ message: 'Enchere not found' });
+  if (!enchere) return res.status(404).json({ message: 'Enchère introuvable' });
 
   // Bundles
-  enchere.bundles = db.getAll('lots').filter(l => l.enchereId === Number(id)).sort((a, b) => a.id - b.id);
+  enchere.bundles = sortLotsByNumber(db.getAll('lots').filter(l => l.enchereId === Number(id)));
 
   res.json(enchere);
 };
@@ -41,9 +42,9 @@ export const getEnchereById = async (req: Request<{ id: number }>, res: Response
 /**
  * Create a new enchere
  */
-export const createEnchere = async (req: Request<{ name: string, date: string, address: string }>, res: Response<Enchere | ApiError>) => {
+export const createEnchere = (req: Request<{ name: string, date: string, address: string }>, res: Response<Enchere | ApiError>) => {
   const { name, date, address } = req.body;
-  if (!name || !date) return res.status(400).json({ message: 'Name and date are required' });
+  if (!name || !date) return res.status(400).json({ message: 'Le nom et la date sont requis' });
 
   const record = db.insert('encheres', { name, date, address: address || '' });
   res.status(201).json(record);
@@ -52,27 +53,27 @@ export const createEnchere = async (req: Request<{ name: string, date: string, a
 /**
  * Update an existing enchere
  */
-export const updateEnchere = async (req: Request<{ id: number }>, res: Response<Enchere | ApiError>) => {
+export const updateEnchere = (req: Request<{ id: number }>, res: Response<Enchere | ApiError>) => {
   const { id } = req.params;
   const { name, date, address } = req.body;
-  if (!name || !date) return res.status(400).json({ message: 'Name and date are required' });
+  if (!name || !date) return res.status(400).json({ message: 'Le nom et la date sont requis' });
 
   const existing = db.getById('encheres', id);
-  if (!existing) return res.status(404).json({ message: 'Enchere not found' });
+  if (!existing) return res.status(404).json({ message: 'Enchère introuvable' });
 
   const updates = { name, date, address: address || '' };
   const updated = db.update('encheres', id, updates);
-  res.json(updated);
+  res.json(updated as Enchere);
 };
 
-export const deleteEnchere = async (req: Request<{ id: number }>, res: Response<ApiError>) => {
+export const deleteEnchere = (req: Request<{ id: number }>, res: Response<ApiError>) => {
   const { id } = req.params;
   const ok = db.remove('encheres', id);
-  if (!ok) return res.status(404).json({ message: 'Enchere not found' });
+  if (!ok) return res.status(404).json({ message: 'Enchère introuvable' });
   // Also remove lots and participations for that enchere
   const data = db.loadData();
   data.lots = data.lots.filter(l => l.enchereId !== Number(id));
   data.participation = data.participation.filter(p => p.enchereId !== Number(id));
   db.saveData(data);
-  res.json({ message: 'Enchere deleted successfully' });
+  res.json({ message: 'Enchère supprimée avec succès' });
 };
