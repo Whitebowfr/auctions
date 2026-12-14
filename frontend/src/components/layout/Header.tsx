@@ -18,7 +18,7 @@ const Header = () => {
   };
 
   return (
-    <AppBar position="static" className={styles.header} elevation={0}>
+    <AppBar position="sticky" className={styles.header} elevation={0}>
       <Toolbar className={styles.toolbar}>
         <Box className={styles.logo} onClick={() => navigate('/auctions')}>
           <Box className={styles.logoIcon}>

@@ -75,6 +75,7 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           borderRadius: 12,
+          border: '1px solid #e2e8f0',
         },
       },
     },
