@@ -26,14 +26,16 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Email, Phone, Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import BulkImportForm from '../../components/participants/BulkImportForm.tsx';
+import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import styles from './ClientsDirectory.module.css';
 import { formatAsPhoneNumber } from '../../utils/formatters.ts';
+import { processBulkImport } from '../../utils/participantUtils.ts';
 import { Client } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
   const navigate = useNavigate();
-  const { clients: globalParticipants, encheres, addOrUpdateClient } = useAuction();
+  const { clients: globalParticipants, encheres, addOrUpdateClient, deleteClient, loadEncheres } = useAuction();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
@@ -112,29 +114,32 @@ const ClientsDirectory = () => {
     }
   };
 
-  const handleDeleteClient = async (client: Client) => {
-    console.log('[ClientsDirectory] delete clicked for client:', client.id, client.name);
-    if (!window.confirm(`Supprimer l'acheteur "${client.name}" ?`)) {
-      console.log('[ClientsDirectory] delete canceled by user');
-      return;
+  const handleBulkImport = async () => {
+    const rows = bulkText.split('\n').map(l => l.trim()).filter(Boolean);
+    if (rows.length === 0) return;
+    // processBulkImport falls back to synthetic names; keep only rows that start with a real name
+    const parsed = processBulkImport(rows.join('\n'))
+      .filter((_, i) => rows[i].split(';')[0].trim() !== '');
+    for (const p of parsed) {
+      await addOrUpdateClient({
+        name: p.client.name,
+        email: p.client.email,
+        phone: p.client.phone,
+        address: p.client.address
+      });
     }
+    setBulkText('');
+    setImportDialogOpen(false);
+  };
 
+  const handleDeleteClient = async (client: Client) => {
+    if (!window.confirm(`Supprimer l'acheteur "${client.name}" ?`)) return;
     try {
-      const url = `${process.env.REACT_APP_API_URL || 'http://localhost:8080/api'}/clients/${client.id}`;
-      console.log('[ClientsDirectory] calling DELETE', url);
-      const res = await fetch(url, { method: 'DELETE' });
-      if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        console.error('[ClientsDirectory] delete client failed', res.status, body);
-        return;
-      }
-
-      console.log('[ClientsDirectory] client deleted successfully:', client.id);
-
-      // Refresh the current page so the client list and stats are up-to-date
-      navigate(0);
+      await deleteClient(client.id);
+      // refresh encheres too so participation/purchase stats stay accurate
+      await loadEncheres();
     } catch (e) {
-      console.error('[ClientsDirectory] network error while deleting client', e);
+      // error handled in context
     }
   };
 
@@ -330,25 +335,25 @@ const ClientsDirectory = () => {
         />
       </Box>
 
-      {/* Import CSV dialog for bulk adding buyers (reuses participants bulk form) */}
+      {/* Import CSV dialog for bulk adding buyers */}
       <Dialog
         open={importDialogOpen}
         onClose={() => setImportDialogOpen(false)}
         maxWidth="md"
         fullWidth
-        className={tableStyles.modernDialog}
+        className={dialogStyles.modernDialog}
       >
-        <DialogTitle>Import CSV des acheteurs</DialogTitle>
-        <DialogContent>
+        <DialogTitle className={dialogStyles.dialogTitle}>Import CSV des acheteurs</DialogTitle>
+        <DialogContent className={dialogStyles.dialogContent}>
           <BulkImportForm bulkText={bulkText} setBulkText={setBulkText} />
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setImportDialogOpen(false)}>Annuler</Button>
+        <DialogActions className={dialogStyles.dialogActions}>
+          <Button onClick={() => setImportDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
           <Button
             variant="contained"
+            className={dialogStyles.primaryButton}
             disabled={!bulkText.trim()}
-            // TODO: plug into a dedicated bulk client import handler
-            onClick={() => setImportDialogOpen(false)}
+            onClick={handleBulkImport}
           >
             Importer
           </Button>
@@ -361,9 +366,10 @@ const ClientsDirectory = () => {
         onClose={() => setAddDialogOpen(false)}
         maxWidth="sm"
         fullWidth
+        className={dialogStyles.modernDialog}
       >
-        <DialogTitle>Nouvel acheteur</DialogTitle>
-        <DialogContent>
+        <DialogTitle className={dialogStyles.dialogTitle}>Nouvel acheteur</DialogTitle>
+        <DialogContent className={dialogStyles.dialogContent}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
             <TextField
               label="Nom"
@@ -371,6 +377,7 @@ const ClientsDirectory = () => {
               required
               value={newClientForm.name}
               onChange={(e) => handleNewClientChange('name', e.target.value)}
+              className={dialogStyles.modernTextField}
             />
             <TextField
               label="Email"
@@ -378,12 +385,14 @@ const ClientsDirectory = () => {
               type="email"
               value={newClientForm.email}
               onChange={(e) => handleNewClientChange('email', e.target.value)}
+              className={dialogStyles.modernTextField}
             />
             <TextField
               label="Téléphone"
               fullWidth
               value={newClientForm.phone}
               onChange={(e) => handleNewClientChange('phone', e.target.value)}
+              className={dialogStyles.modernTextField}
             />
             <TextField
               label="Adresse"
@@ -393,13 +402,15 @@ const ClientsDirectory = () => {
               maxRows={4}
               value={newClientForm.address}
               onChange={(e) => handleNewClientChange('address', e.target.value)}
+              className={dialogStyles.modernTextField}
             />
           </Box>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAddDialogOpen(false)}>Annuler</Button>
+        <DialogActions className={dialogStyles.dialogActions}>
+          <Button onClick={() => setAddDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
           <Button
             variant="contained"
+            className={dialogStyles.primaryButton}
             onClick={handleCreateClient}
             disabled={!newClientForm.name.trim()}
           >
@@ -407,8 +418,6 @@ const ClientsDirectory = () => {
           </Button>
         </DialogActions>
       </Dialog>
-
-      {/* Native confirm used for delete; no extra dialog required */}
     </Box>
   );
 };
