@@ -30,7 +30,7 @@ export const bundleWithSuffixSorter = (a: number | string, b: number | string) =
     const match = str.match(/^(\d+)([a-zA-Z]*)$/);
     if (!match) return { base: 0, suffix: 0 };
     const base = parseInt(match[1], 10);
-    const sufMap = { 'bis': 1, 'ter': 2, 'quater': 3 };
+    const sufMap: Record<string, number> = { 'bis': 1, 'ter': 2, 'quater': 3 };
     const sufKey = (match[2] || '').toLowerCase();
     return { base, suffix: sufMap[sufKey] || 0 };
   };

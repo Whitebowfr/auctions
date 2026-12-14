@@ -1,7 +1,7 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Container, CssBaseline } from '@mui/material';
 import { ThemeProvider } from '@mui/material/styles';
-import theme from './styles/theme.tsx';
+import theme from './styles/theme.ts';
 import { AuctionProvider } from './context/AuctionContext.tsx';
 import Header from './components/layout/Header.tsx';
 import AuctionManagement from './pages/auctions/AuctionManagement.tsx';

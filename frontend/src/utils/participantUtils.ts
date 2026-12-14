@@ -1,8 +1,13 @@
 // Participant management utility functions
 
-import { Participation } from "../../../types";
+import { Client } from "../../../types";
 import { formatAsPhoneNumber } from "./formatters";
 import { getRootUrl } from "./utils";
+
+/** A participant row produced by the bulk import form (client fields only). */
+export type BulkImportedParticipant = {
+  client: { name: string; email: string; phone: string; address: string; notes: string };
+};
 
 /**
  * Filters out participants already in this auction
@@ -10,10 +15,10 @@ import { getRootUrl } from "./utils";
  * @param {Array} auctionParticipants - Participants already in this auction
  * @returns {Array} - Available participants not in this auction
  */
-export const getAvailableParticipants = (globalParticipants, auctionParticipants) => {
+export const getAvailableParticipants = (globalParticipants: Client[], auctionParticipants: any[]) => {
   return globalParticipants.filter(global =>
     !auctionParticipants.some(auction =>
-      auction.email.toLowerCase() === global.email.toLowerCase()
+      auction.email.toLowerCase() === (global.email || '').toLowerCase()
     )
   );
 };
@@ -23,7 +28,7 @@ export const getAvailableParticipants = (globalParticipants, auctionParticipants
  * @param {string} bulkText - CSV-style text input with participant data
  * @returns {Array} - Array of participant objects
  */
-export const processBulkImport = (bulkText: string): Participation[] => {
+export const processBulkImport = (bulkText: string): BulkImportedParticipant[] => {
   const lines = bulkText.split('\n').filter(line => line.trim());
   return lines.map((line, index) => {
     const [name, email, phone, address] = line.split(';').map(item => item.trim());
@@ -45,7 +50,7 @@ export const processBulkImport = (bulkText: string): Participation[] => {
  * @param {Object} formData - New participant data
  * @returns {Promise} - Promise resolving to the updated participant
  */
-export const updateParticipant = async (participantId, formData) => {
+export const updateParticipant = async (participantId: number, formData: Partial<Client>) => {
   const response = await fetch(getRootUrl() + `/api/clients/${participantId}`, {
     method: 'PUT',
     headers: {

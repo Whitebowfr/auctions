@@ -1,9 +1,9 @@
-export const formatCurrency = (value: number | string) => {
+export const formatCurrency = (value: number | string | undefined) => {
   return Number(value || 0).toFixed(2) + " €";
 };
 
-export const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString("fr-FR");
+export const formatDate = (dateString: string | undefined) => {
+  return new Date(dateString ?? '').toLocaleDateString("fr-FR");
 };
 
 export const formatProfit = (startingPrice: number, finalPrice: number) => {

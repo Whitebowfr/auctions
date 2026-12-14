@@ -15,8 +15,72 @@ import {
 } from 'docx';
 import { jsPDF } from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-import { formatCurrency, formatDate } from './formatters.tsx';
-import { setParticipationPaymentStatus } from './paymentStatus.tsx';
+import { formatCurrency, formatDate } from './formatters.ts';
+import { setParticipationPaymentStatus } from './paymentStatus.ts';
+
+// Register the autoTable plugin once, at module load
+applyPlugin(jsPDF);
+
+/** Customization options accepted by the bill generators (see BillCustomizationDialog). */
+export type BillCustomizations = {
+  title?: string;
+  logo?: string | null;
+  includeNotes?: boolean;
+  fraisEnSus?: string | number;
+  footer?: string;
+  paid?: number | null;
+  participantName?: string;
+  name?: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+};
+
+/** Shared autoTable look: blue header row + zebra striping. */
+const TABLE_HEAD_STYLES = { fillColor: '#2563eb', textColor: '#FFFFFF', fontStyle: 'bold' } as const;
+const TABLE_ALTERNATE_ROW_STYLES = { fillColor: '#F8FAFC' };
+const TABLE_STYLES = { headStyles: TABLE_HEAD_STYLES, alternateRowStyles: TABLE_ALTERNATE_ROW_STYLES };
+
+/** Standard sheet header: big title, then date and location. */
+const addSheetHeader = (doc: jsPDF, title: string, auction: any) => {
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text(title, 14, 20);
+
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Date: ${formatDate(auction.date)}`, 14, 30);
+  if (auction.address) doc.text(`Lieu: ${auction.address}`, 14, 37);
+};
+
+/**
+ * Stamps the standard grey footer.
+ * perPage: true  -> every page gets "Page i sur N" (multi-page recaps)
+ * perPage: false -> only the current page gets "Page N" (single-flow documents)
+ */
+const addFooter = (doc: jsPDF, leftText: string, { perPage = false }: { perPage?: boolean } = {}) => {
+  const pageCount = (doc.internal as any).getNumberOfPages();
+  doc.setFontSize(10);
+  doc.setTextColor('#94A3B8');
+
+  const stamp = (page: number) => {
+    doc.text(leftText, 14, doc.internal.pageSize.height - 10);
+    doc.text(
+      perPage ? `Page ${page} sur ${pageCount}` : `Page ${pageCount}`,
+      perPage ? doc.internal.pageSize.width - 40 : doc.internal.pageSize.width - 25,
+      doc.internal.pageSize.height - 10
+    );
+  };
+
+  if (perPage) {
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      stamp(i);
+    }
+  } else {
+    stamp(pageCount);
+  }
+};
 
 /**
  * Generate a PDF bill for a participant
@@ -26,23 +90,24 @@ import { setParticipationPaymentStatus } from './paymentStatus.tsx';
  * @param {Object} customizations - Custom settings for the PDF
  * @returns {jsPDF} - The generated PDF document
  */
-export const generateParticipantBill = (participant, purchases, auction, customizations = {}) => {
-  // Create a new PDF document
-  applyPlugin(jsPDF)
+export const generateParticipantBill = (participant: any, purchases: any[], auction: any, customizations: BillCustomizations = {}) => {
   const doc = new jsPDF();
+
+  // Callers may pass a Participation (client nested under `client`) or a bare client
+  const client = participant.client ?? participant;
 
   // Default values merged with customizations
   const options = {
     title: customizations.title || `Facture - ${auction.name}`,
     logo: customizations.logo || null,
     includeNotes: customizations.includeNotes !== undefined ? customizations.includeNotes : false,
-    fraisEnSus: customizations.fraisEnSus !== undefined ? parseFloat(customizations.fraisEnSus) : 0,
+    fraisEnSus: customizations.fraisEnSus !== undefined ? parseFloat(String(customizations.fraisEnSus)) : 0,
     footer: customizations.footer || `${auction.name} - Édité le ${new Date().toLocaleDateString("fr-FR")}`,
     paid: customizations.paid || 0,
-    participant: customizations.participantName || customizations.name || participant.name,
-    address: customizations.address || participant.address || '',
-    email: customizations.email || participant.email || '',
-    phone: customizations.phone || participant.phone || ''
+    participant: customizations.participantName || customizations.name || client.name,
+    address: customizations.address || client.address || '',
+    email: customizations.email || client.email || '',
+    phone: customizations.phone || client.phone || ''
   };
 
   // Add logo if provided
@@ -60,7 +125,7 @@ export const generateParticipantBill = (participant, purchases, auction, customi
   if (options.email) doc.text(`${options.email}`, 130, 42);
   if (options.address) doc.text(`${options.address}`, 130, 49, { maxWidth: 70 });
   if (options.phone) doc.text(`${options.phone}`, 130, 63);
-  doc.text(`Numéro d'enchérisseur: #${participant.local_number}`, 130, 70);
+  doc.text(`Numéro d'enchérisseur: #${participant.localNumber ?? participant.local_number ?? ''}`, 130, 70);
 
   doc.setTextColor('#666666');
   doc.text(options.title, 14, 71);
@@ -72,7 +137,7 @@ export const generateParticipantBill = (participant, purchases, auction, customi
 
   const totalAmount = purchases.reduce((sum, purchase) => sum + parseFloat(purchase.finalPrice || 0), 0);
 
-  let tableBody = purchases.map(purchase => {
+  const tableBody = purchases.map(purchase => {
     const bundle = purchase.bundle || {};
     const lotNumber = bundle.number ?? bundle.id ?? purchase.bundleId;
     return [
@@ -87,14 +152,7 @@ export const generateParticipantBill = (participant, purchases, auction, customi
     startY: 110,
     head: [['N. Lot', 'Description', 'Prix (TTC)']],
     body: tableBody,
-    headStyles: {
-      fillColor: '#2563eb',
-      textColor: '#FFFFFF',
-      fontStyle: 'bold'
-    },
-    alternateRowStyles: {
-      fillColor: '#F8FAFC'
-    },
+    ...TABLE_STYLES,
     margin: { top: 105 }
   });
   doc.setFontSize(12);
@@ -155,7 +213,7 @@ export const generateParticipantBill = (participant, purchases, auction, customi
   }
 
   // Add notes if available and included
-  if (participant.notes && options.includeNotes) {
+  if (client.notes && options.includeNotes) {
     doc.setTextColor('#000000');
     doc.setFontSize(12);
     doc.setFont('helvetica', 'bold');
@@ -164,16 +222,12 @@ export const generateParticipantBill = (participant, purchases, auction, customi
     doc.setFontSize(10);
 
     // Split notes into multiple lines if needed
-    const splitNotes = doc.splitTextToSize(participant.notes, 180);
+    const splitNotes = doc.splitTextToSize(client.notes, 180);
     doc.text(splitNotes, 14, finalY + 32);
   }
 
   // Add footer
-  const pageCount = doc.internal.getNumberOfPages();
-  doc.setFontSize(10);
-  doc.setTextColor('#94A3B8');
-  doc.text(options.footer, 14, doc.internal.pageSize.height - 10);
-  doc.text(`Page ${pageCount}`, doc.internal.pageSize.width - 25, doc.internal.pageSize.height - 10);
+  addFooter(doc, options.footer);
 
   return doc;
 };
@@ -183,7 +237,7 @@ export const generateParticipantBill = (participant, purchases, auction, customi
  * @param {jsPDF} doc - The PDF document
  * @param {string} filename - The filename for the downloaded PDF
  */
-export const downloadPDF = (doc, filename) => {
+export const downloadPDF = (doc: jsPDF, filename: string) => {
   doc.save(filename);
 };
 
@@ -193,55 +247,33 @@ export const downloadPDF = (doc, filename) => {
  * @param {Array} bundles - The auction bundles sorted by ID
  * @returns {jsPDF} - The generated PDF document
  */
-export const generateBundlesSheet = (auction, bundles) => {
-  // Create a new PDF document
-  applyPlugin(jsPDF)
+export const generateBundlesSheet = (auction: any, bundles: any[]) => {
   const doc = new jsPDF();
 
-  // Add header
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Liste des lots - ${auction.name}`, 14, 20);
-
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Date: ${formatDate(auction.date)}`, 14, 30);
-  if (auction.address) doc.text(`Lieu: ${auction.address}`, 14, 37);
+  addSheetHeader(doc, `Liste des lots - ${auction.name}`, auction);
   doc.text(`Lots: ${bundles.length}`, 14, 44);
 
   // Create the table
   doc.autoTable({
     startY: 55,
     head: [['Nom du lot', 'Prix de départ', 'Prix de vente', 'N° Enchérisseur']],
-    body: bundles.map(bundle => [
+    body: bundles.map((bundle: any) => [
       `#${bundle.id} - ${bundle.name || "Non spécifié"}`,
       formatCurrency(bundle.starting_price),
       '', // Empty column for sale price
       ''  // Empty column for bidder number
     ]),
-    headStyles: {
-      fillColor: '#2563eb',
-      textColor: '#FFFFFF',
-      fontStyle: 'bold'
-    },
+    ...TABLE_STYLES,
     columnStyles: {
       0: { cellWidth: 25 }, // Lot ID
       1: { cellWidth: 35, halign: 'right' }, // Starting price
       2: { cellWidth: 35, halign: 'right' }, // Sale price
       3: { cellWidth: 35, halign: 'center' } // Bidder number
     },
-    alternateRowStyles: {
-      fillColor: '#F8FAFC'
-    },
     margin: { top: 55 }
   });
 
-  // Add footer
-  const pageCount = doc.internal.getNumberOfPages();
-  doc.setFontSize(10);
-  doc.setTextColor('#94A3B8');
-  doc.text(`${auction.name} - Préparé le ${new Date().toLocaleDateString("fr-FR")}`, 14, doc.internal.pageSize.height - 10);
-  doc.text(`Page ${pageCount}`, doc.internal.pageSize.width - 25, doc.internal.pageSize.height - 10);
+  addFooter(doc, `${auction.name} - Préparé le ${new Date().toLocaleDateString("fr-FR")}`);
 
   return doc;
 };
@@ -253,27 +285,17 @@ export const generateBundlesSheet = (auction, bundles) => {
  * @param {Array} allBundles - All bundles for showing unsold items
  * @returns {jsPDF} - The generated PDF document
  */
-export const generateSalesRecap = (auction, sales, allBundles) => {
-  // Create a new PDF document
-  applyPlugin(jsPDF)
+export const generateSalesRecap = (auction: any, sales: any[], allBundles: any[]) => {
   const doc = new jsPDF();
 
-  // Add header
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Récapitulatif des ventes - ${auction.name}`, 14, 20);
-
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Date: ${formatDate(auction.date)}`, 14, 30);
-  if (auction.address) doc.text(`Lieu: ${auction.address}`, 14, 37);
+  addSheetHeader(doc, `Récapitulatif des ventes - ${auction.name}`, auction);
 
   // Add summary
   doc.setFont('helvetica', 'bold');
   doc.text('Résumé:', 14, 47);
   doc.setFont('helvetica', 'normal');
 
-  const totalRevenue = sales.reduce((sum, sale) => sum + parseFloat(sale.finalPrice), 0);
+  const totalRevenue = sales.reduce((sum: number, sale: any) => sum + parseFloat(sale.finalPrice), 0);
 
   doc.text(`Nombre de lots vendus: ${sales.length} sur ${allBundles.length}`, 14, 54);
   doc.text(`Revenu total: ${formatCurrency(totalRevenue)}`, 14, 61);
@@ -282,19 +304,12 @@ export const generateSalesRecap = (auction, sales, allBundles) => {
   doc.autoTable({
     startY: 78,
     head: [['Nom du lot', 'Prix de vente', 'Acheteur']],
-    body: sales.map(sale => [
+    body: sales.map((sale: any) => [
       `#${sale.bundleId} - ${sale.bundleName || "Non spécifié"}`,
       formatCurrency(sale.finalPrice),
       sale.participantName
     ]),
-    headStyles: {
-      fillColor: '#2563eb',
-      textColor: '#FFFFFF',
-      fontStyle: 'bold'
-    },
-    alternateRowStyles: {
-      fillColor: '#F8FAFC'
-    },
+    ...TABLE_STYLES,
     margin: { top: 78 },
     didDrawPage: (data) => {
       // Add header on each page
@@ -307,8 +322,8 @@ export const generateSalesRecap = (auction, sales, allBundles) => {
   });
 
   // Get unsold bundles
-  const soldBundleIds = sales.map(sale => sale.bundleId);
-  const unsoldBundles = allBundles.filter(bundle => !soldBundleIds.includes(bundle.id));
+  const soldBundleIds = sales.map((sale: any) => sale.bundleId);
+  const unsoldBundles = allBundles.filter((bundle: any) => !soldBundleIds.includes(bundle.id));
 
   if (unsoldBundles.length > 0) {
     // Add unsold bundles section
@@ -320,31 +335,17 @@ export const generateSalesRecap = (auction, sales, allBundles) => {
     doc.autoTable({
       startY: 30,
       head: [['Nom du lot', 'Prix de départ', 'Catégorie']],
-      body: unsoldBundles.map(bundle => [
+      body: unsoldBundles.map((bundle: any) => [
         `#${bundle.id} - ${bundle.name || "Non spécifié"}`,
         formatCurrency(bundle.starting_price),
         bundle.category || 'Non catégorisé'
       ]),
-      headStyles: {
-        fillColor: '#94A3B8',
-        textColor: '#FFFFFF',
-        fontStyle: 'bold'
-      },
-      alternateRowStyles: {
-        fillColor: '#F8FAFC'
-      }
+      headStyles: { ...TABLE_HEAD_STYLES, fillColor: '#94A3B8' },
+      alternateRowStyles: TABLE_ALTERNATE_ROW_STYLES
     });
   }
 
-  // Add footer on all pages
-  const pageCount = doc.internal.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setFontSize(10);
-    doc.setTextColor('#94A3B8');
-    doc.text(`${auction.name} - Généré le ${new Date().toLocaleDateString("fr-FR")}`, 14, doc.internal.pageSize.height - 10);
-    doc.text(`Page ${i} sur ${pageCount}`, doc.internal.pageSize.width - 40, doc.internal.pageSize.height - 10);
-  }
+  addFooter(doc, `${auction.name} - Généré le ${new Date().toLocaleDateString("fr-FR")}`, { perPage: true });
 
   return doc;
 };
@@ -361,14 +362,16 @@ export const generateSalesRecap = (auction, sales, allBundles) => {
  * @returns {Promise<void>}
  */
 export const generateAndDownloadBill = async (
-  participant,
-  participationId,
-  purchases,
-  auction,
-  customizations = {}
+  participant: any,
+  participationId: number,
+  purchases: any[],
+  auction: any,
+  customizations: BillCustomizations = {}
 ) => {
   const doc = generateParticipantBill(participant, purchases, auction, customizations);
-  const filename = `facture_${participant.name.replace(/\s+/g, '_')}_${auction.name.replace(/\s+/g, '_')}.pdf`;
+  // Callers may pass a Participation (client nested) or a bare client
+  const billClient = participant.client ?? participant;
+  const filename = `facture_${billClient.name.replace(/\s+/g, '_')}_${auction.name.replace(/\s+/g, '_')}.pdf`;
   downloadPDF(doc, filename);
 
   // Mark participation as billed but not yet paid
@@ -379,14 +382,12 @@ export const generateAndDownloadBill = async (
   }
 };
 
-// ...existing code...
-
 /**
  * Download a docx Blob as a file in the browser.
  * @param {Blob} blob
  * @param {string} filename
  */
-export const downloadDocx = (blob, filename) => {
+export const downloadDocx = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -413,13 +414,13 @@ const rightDividerBorder = {
   right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
 };
 
-const bold = (text, size = 20) => new TextRun({ text, bold: true, size });
-const normal = (text, size = 20) => new TextRun({ text, bold: false, size });
+const bold = (text: string, size = 20) => new TextRun({ text, bold: true, size });
+const normal = (text: string, size = 20) => new TextRun({ text, bold: false, size });
 
 /**
  * Build a Paragraph with optional alignment and spacing
  */
-const para = (runs, { align = AlignmentType.LEFT, spaceBefore = 0, spaceAfter = 80 } = {}) =>
+const para = (runs: any, { align = AlignmentType.LEFT, spaceBefore = 0, spaceAfter = 80 }: { align?: (typeof AlignmentType)[keyof typeof AlignmentType]; spaceBefore?: number; spaceAfter?: number } = {}) =>
   new Paragraph({
     children: Array.isArray(runs) ? runs : [runs],
     alignment: align,
@@ -439,12 +440,18 @@ const para = (runs, { align = AlignmentType.LEFT, spaceBefore = 0, spaceAfter = 
  * @param {string} [options.logo]          - Ignored in docx (use a header image manually)
  * @returns {Document}
  */
-export const generateClosingReport = (auction, sales, options = {}) => {
+export const generateClosingReport = (auction: any, sales: any[], options: {
+  auctioneerName?: string;
+  clientName?: string;
+  agissantEnVertu?: string;
+  address?: string;
+  logo?: string;
+} = {}) => {
 
   // ── Date in full French letters ──────────────────────────────────────────
   const frenchDate = (() => {
     const d = new Date(auction.date);
-    if (isNaN(d)) return "L'AN INCONNU, le jour inconnu";
+    if (isNaN(d.getTime())) return "L'AN INCONNU, le jour inconnu";
 
     const month = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(d);
     const day = d.getDate();
@@ -457,10 +464,10 @@ export const generateClosingReport = (auction, sales, options = {}) => {
       'vingt-neuf', 'trente', 'trente et un',
     ];
 
-    const under100 = (n) => {
+    const under100 = (n: number): string => {
       const units = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept',
         'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
-      const tens = {
+      const tens: Record<number, string> = {
         20: 'vingt', 30: 'trente', 40: 'quarante', 50: 'cinquante',
         60: 'soixante', 80: 'quatre-vingt'
       };
@@ -478,7 +485,7 @@ export const generateClosingReport = (auction, sales, options = {}) => {
     };
 
     const year = d.getFullYear();
-    const yearToWords = (y) => {
+    const yearToWords = (y: number) => {
       if (y === 2000) return 'deux mille';
       if (y > 2000 && y < 2100) {
         const r = y - 2000;
@@ -543,8 +550,8 @@ export const generateClosingReport = (auction, sales, options = {}) => {
         bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
         left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
         right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        insideH: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
-        insideV: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
+        insideHorizontal: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
+        insideVertical: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
       },
       rows: [
         new TableRow({
@@ -562,7 +569,7 @@ export const generateClosingReport = (auction, sales, options = {}) => {
           children: [
             new TableCell({
               children: [
-                para(normal("EMOLUMENT ART. R444-3"), 20, {}),
+                para(normal("EMOLUMENT ART. R444-3")),
                 para(normal("46.00", 20), { align: AlignmentType.RIGHT }),
                 para(normal("TVA 20%", 20), {}),
                 para(normal("9.20", 20), { align: AlignmentType.RIGHT }),
@@ -607,7 +614,7 @@ export const generateClosingReport = (auction, sales, options = {}) => {
     para(bold('ME SUIS TRANSPORTÉ CE JOUR À', 20), { spaceAfter: 60 }),
     ...(options.address || auction.address || 'Adresse de la vente non spécifiée')
       .split('\n')
-      .map(line => para(normal(line, 20), { spaceAfter: 20, align: AlignmentType.JUSTIFIED })),
+      .map((line: string) => para(normal(line, 20), { spaceAfter: 20, align: AlignmentType.JUSTIFIED })),
     para(normal(''), { spaceAfter: 120 }),
 
     // ET, LA ÉTANT
@@ -628,8 +635,8 @@ export const generateClosingReport = (auction, sales, options = {}) => {
       bottom: { style: BorderStyle.NONE },
       left: { style: BorderStyle.NONE },
       right: { style: BorderStyle.NONE },
-      insideH: { style: BorderStyle.NONE },
-      insideV: { style: BorderStyle.NONE },
+      insideHorizontal: { style: BorderStyle.NONE },
+      insideVertical: { style: BorderStyle.NONE },
     },
     rows: [
       new TableRow({
@@ -667,14 +674,14 @@ export const generateClosingReport = (auction, sales, options = {}) => {
     right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
   };
 
-  const headerCell = (text) => new TableCell({
+  const headerCell = (text: string) => new TableCell({
     borders: cellBorder,
     shading: { type: ShadingType.CLEAR, fill: BLUE },
     children: [para(bold(text, 18), { align: AlignmentType.CENTER, spaceAfter: 0 })],
     margins: { top: 60, bottom: 60, left: 80, right: 80 },
   });
 
-  const dataCell = (text, shade, align = AlignmentType.LEFT) => new TableCell({
+  const dataCell = (text: string, shade: boolean, align: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.LEFT) => new TableCell({
     borders: cellBorder,
     shading: shade ? { type: ShadingType.CLEAR, fill: STRIPE } : undefined,
     children: [para(new TextRun({ text, size: 18 }), { align, spaceAfter: 0 })],
@@ -696,7 +703,7 @@ export const generateClosingReport = (auction, sales, options = {}) => {
       const lotName = sale.bundleName || sale.bundle?.name || 'Non spécifié';
       const price = formatCurrency(sale.finalPrice);
       const buyer = sale.participantName || sale.participant?.name || 'Inconnu';
-      const buyerAddr = auction.participants.find(x => x.id == sale.participantId).address || sale.participant?.address || sale.address || '';
+      const buyerAddr = auction.participants.find((x: any) => x.id === sale.participantId)?.address || sale.participant?.address || sale.address || '';
       const shade = (idx % 2) === 1;
       return new TableRow({
         children: [

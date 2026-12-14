@@ -1,6 +1,13 @@
 import { Alert, AlertTitle, Button } from '@mui/material';
+import type { ReactNode } from 'react';
 
-const ErrorAlert = ({ error, onRetry, title = 'Error' }) => {
+type ErrorAlertProps = {
+  error: ReactNode;
+  onRetry?: () => void;
+  title?: string;
+};
+
+const ErrorAlert = ({ error, onRetry, title = 'Erreur' }: ErrorAlertProps) => {
   return (
     <Alert 
       severity="error" 
@@ -11,7 +18,7 @@ const ErrorAlert = ({ error, onRetry, title = 'Error' }) => {
       action={
         onRetry && (
           <Button color="inherit" size="small" onClick={onRetry}>
-            Retry
+            Réessayer
           </Button>
         )
       }

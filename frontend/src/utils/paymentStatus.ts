@@ -1,14 +1,15 @@
-const API = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
+const API = process.env.REACT_APP_URL || 'http://localhost:8080/api';
 
 /**
  * Set a participation's payment status.
  * @param {number} participationId
- * @param {true | false | null} paid
+ * @param {boolean | number | null} paid
  *   null  = no bill generated
  *   false = bill generated, unpaid
  *   true  = paid
+ *   number = PaymentStatus value (see types.ts)
  */
-export const setParticipationPaymentStatus = async (participationId, paid) => {
+export const setParticipationPaymentStatus = async (participationId: number, paid?: boolean | number | null) => {
   const res = await fetch(`${API}/participation/${participationId}/payment`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

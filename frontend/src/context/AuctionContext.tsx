@@ -1,8 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Client, Enchere, Lot, Participation } from '../../../types';
-import { apiService } from '../services/api.tsx';
-
-type UnfinishedClient = Omit<Client, "id"> & { id?: number };
+import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../types';
+import { apiService } from '../services/api.ts';
 
 type Sale = {
   enchereId: number;
@@ -26,7 +24,7 @@ export type AuctionContextValue = {
   loadClients: () => Promise<void>;
   addOrUpdateClient: (clientData: UnfinishedClient) => Promise<Client>;
   deleteClient: (clientId: number) => Promise<void>;
-  addParticipant: (enchereId: number, participantData: Partial<Participation>) => Promise<void>;
+  addParticipant: (enchereId: number, participantData: { client: UnfinishedClient; localNumber?: number }) => Promise<void>;
   deleteParticipant: (enchereId: number, participantId: number) => Promise<void>;
   addBundle: (enchereId: number, bundleData: Partial<Lot>) => Promise<Lot | void>;
   updateBundle: (bundleData: Lot) => Promise<boolean | void>;
@@ -52,44 +50,58 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Load initial data
-  useEffect(() => {
-    // Load lightweight list (names only) initially
-    (async () => {
-      try {
-        setLoading(true);
-
-        const [auctionList, clients] = await Promise.all([
-          apiService.getAuctionsList(),
-          apiService.getClients()
-        ]);
-        // map to expected Enchere shape with empty placeholders for participants/bundles/sales
-        const mapped = auctionList.map((l: any) => ({
-          ...l,
-          participants: [],
-          bundles: [],
-          sales: []
-        }));
-        setClients(clients)
-        setEncheres(mapped);
-      } catch (e) {
-        handleError(e, 'Loading encheres');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  const handleError = (error: Error, context = '') => {
+  const handleError = (error: unknown, context = '') => {
     console.error(`${context}:`, error);
-    setError(error.message || 'An error occurred');
+    setError(error instanceof Error ? error.message : 'An error occurred');
     setLoading(false);
   };
 
-  const loadSpecificEnchere = async (id: number) => {
+  /**
+   * Runs a context operation with the shared loading/error handling.
+   * - rethrow: re-throw after recording the error (for callers that must react to failures)
+   * - fallback: value returned on error instead of throwing
+   * - manageLoading: false for lightweight reads that shouldn't toggle the global spinner
+   */
+  const runOperation = async <T,>(
+    label: string,
+    operation: () => Promise<T>,
+    { rethrow = false, fallback, manageLoading = true }: { rethrow?: boolean; fallback?: T; manageLoading?: boolean } = {}
+  ): Promise<T> => {
+    if (manageLoading) setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
+      return await operation();
+    } catch (error) {
+      handleError(error, label);
+      if (rethrow) throw error;
+      return fallback as T;
+    } finally {
+      if (manageLoading) setLoading(false);
+    }
+  };
+
+  // Load initial data: enchere list (no lots/participants parsed) + clients directory
+  useEffect(() => {
+    runOperation('Loading encheres', async () => {
+      const [auctionList, clientsList] = await Promise.all([
+        apiService.getAuctionsList(),
+        apiService.getClients()
+      ]);
+
+      // map to expected Enchere shape with empty placeholders for participants/bundles/sales
+      setClients(clientsList);
+      setEncheres(auctionList.map((l: any) => ({
+        ...l,
+        participants: [],
+        bundles: [],
+        sales: []
+      })));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadSpecificEnchere = async (id: number) => {
+    await runOperation('Loading specific enchere', async () => {
       // Fetch auction details and participants in parallel
       const [auctionDetails, participants] = await Promise.all([
         apiService.getAuction(id),
@@ -102,22 +114,21 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
 
       const bundles = auctionDetails.bundles || [];
-
       const enriched: Enchere = {
         ...auctionDetails,
         participants: normalizedParticipants,
         bundles,
         sales: bundles
-          .filter((lot: Lot) => lot.soldTo !== null)
+          .filter((lot: Lot) => lot.soldTo !== null || lot.soldToId !== null)
           .map((lot: Lot) => ({
             id: `sale_${lot.id}`,
             bundleId: lot.id,
             bundleName: lot.name || `Lot #${lot.id}`,
-            participantId: lot.soldTo.id,
+            participantId: lot?.soldToId || lot?.soldTo?.id,
             participantName:
-              normalizedParticipants.find(p => p.client.id === lot.soldTo.id)?.client.name || 'Unknown',
+              normalizedParticipants.find(p => p.client?.id === (lot?.soldToId || lot?.soldTo?.id))?.client?.name || 'Inconnu',
             bidderNumber:
-              normalizedParticipants.find(p => p.client.id === lot.soldTo.id)?.localNumber || '000',
+              normalizedParticipants.find(p => p.client?.id === (lot?.soldToId || lot?.soldTo?.id))?.localNumber || '000',
             startingPrice: lot.startingPrice,
             finalPrice: lot.finalPrice,
             profit: (lot.finalPrice || 0) - (lot.startingPrice || 0),
@@ -135,147 +146,87 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
 
       setCurrentEnchere(enriched);
-    } catch (error) {
-      handleError(error, 'Loading specific enchere');
-    } finally {
-      setLoading(false);
-    }
-  }
+    });
+  };
 
   // Encheres (Auctions) operations
   const loadEncheres = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Lightweight list endpoint — only names/ids for the index page
+    await runOperation('Loading encheres', async () => {
+      // List endpoint: no lots/participants parsed server-side
       const list = await apiService.getAuctionsList();
-      const mapped = list.map((l: any) => ({
+      setEncheres(list.map((l: any) => ({
         ...l,
         managementFeeRate: l.managementFeeRate || 11.9,
         participants: [],
         bundles: [],
         sales: []
-      }));
-
-      setEncheres(mapped);
-    } catch (error) {
-      handleError(error, 'Loading encheres');
-    } finally {
-      setLoading(false);
-    }
+      })));
+    });
   };
 
   const addEnchere = async (enchereData: Partial<Enchere>) => {
-    try {
-      setLoading(true);
-      setError(null);
+    return runOperation('Adding enchere', async () => {
       const newEnchere = await apiService.createAuction(enchereData);
-
-      await loadEncheres(); // Reload all encheres
+      await loadEncheres();
       return newEnchere;
-    } catch (error) {
-      handleError(error, 'Adding enchere');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const deleteEnchere = async (id: number) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+    await runOperation('Deleting enchere', async () => {
       await apiService.deleteAuction(id);
       await loadEncheres();
-    } catch (error) {
-      handleError(error, 'Deleting enchere');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const updateEnchere = async (enchere: Enchere) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Create a data object with just the fields API expects
-
+    return runOperation('Updating enchere', async () => {
       const updatedEnchere = await apiService.updateAuction(enchere);
-
-      await loadEncheres(); // Reload all encheres
+      await loadEncheres();
       return updatedEnchere;
-    } catch (error) {
-      handleError(error, 'Updating enchere');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   // Clients operations
   const loadClients = async () => {
-    try {
-      setError(null);
-      const clientsList = await apiService.getClients();
-      setClients(clientsList);
-    } catch (error) {
-      handleError(error, 'Loading clients');
-    }
+    await runOperation('Loading clients', async () => {
+      setClients(await apiService.getClients());
+    }, { manageLoading: false });
   };
 
   const addOrUpdateClient = async (clientData: UnfinishedClient): Promise<Client> => {
-    try {
-      setLoading(true);
-      setError(null);
-      let client: Client;
-      if (clientData.id != null) {
-        client = await apiService.updateClient(clientData as Client);
-      } else {
-        // Create new client
-        client = await apiService.createClient(clientData);
-      }
+    return runOperation('Adding/updating client', async () => {
+      const client = clientData.id != null
+        ? await apiService.updateClient(clientData as Client)
+        : await apiService.createClient(clientData);
 
-      await loadClients(); // Reload clients
+      await loadClients();
       return client;
-    } catch (error) {
-      handleError(error, 'Adding/updating client');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const deleteClient = async (clientId: number) => {
-    try {
-      setLoading(true);
-      setError(null);
+    await runOperation('Deleting client', async () => {
       await apiService.deleteClient(clientId);
       await loadClients();
-    } catch (error) {
-      handleError(error, 'Deleting client');
-      throw error;
-    } finally {
-      setLoading(false);
-    }
+    }, { rethrow: true });
   };
 
   // Participants operations
-  const addParticipant = async (enchereId: number, participantData: Partial<Participation>) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+  const addParticipant = async (enchereId: number, participantData: { client: UnfinishedClient; localNumber?: number }) => {
+    await runOperation('Adding participant', async () => {
       // Always create or update the client first so edits (email, phone, address) are persisted
       const client = await addOrUpdateClient(participantData.client);
 
-      // Then add them as a participant to the enchere
+      // Use the provided local number, otherwise the next available one
       const enchere = encheres.find(e => e.id === enchereId);
-
-      // Use provided local_number if available, otherwise generate the next available one
       let localNumber: number;
       if (participantData.localNumber) {
         localNumber = participantData.localNumber;
       } else {
-        // Find next available local number
-        const usedNumbers = enchere ? enchere.participants.map(p =>
-          p.localNumber
-        ).filter((num: number) => !isNaN(num)) : [];
+        const usedNumbers = (enchere?.participants || [])
+          .map(p => p.localNumber)
+          .filter((num: number) => !isNaN(num));
 
         localNumber = 1;
         while (usedNumbers.includes(localNumber)) {
@@ -284,55 +235,33 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       await apiService.addParticipant(enchereId, client.id, localNumber, participantData.client.notes);
-
-      // Reload the specific enchere
       await loadSpecificEnchere(enchereId);
-    } catch (error) {
-      handleError(error, 'Adding participant');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const deleteParticipant = async (enchereId: number, participantId: number) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+    await runOperation('Deleting participant', async () => {
       await apiService.removeParticipant(enchereId, participantId);
-
       await loadSpecificEnchere(enchereId);
-    } catch (error) {
-      handleError(error, 'Adding participant');
-      throw error;
-    }
-  }
+    }, { rethrow: true });
+  };
 
   // Bundle/Lot operations
   const addBundle = async (enchereId: number, bundleData: Partial<Lot>) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // First create the lot
+    return runOperation('Adding bundle', async () => {
       const lot = await apiService.createBundle(enchereId, {
         number: bundleData.number,
         name: bundleData.name,
         startingPrice: bundleData.startingPrice,
       });
 
-      await loadSpecificEnchere(enchereId); // Reload this enchere
+      await loadSpecificEnchere(enchereId);
       return lot;
-    } catch (error) {
-      handleError(error, 'Adding bundle');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const deleteBundle = async (bundleId: number) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+    await runOperation('Deleting bundle', async () => {
       await apiService.deleteBundle(bundleId);
       // Try to reload the parent enchere if we can find it, otherwise refresh the list
       const parent = encheres.find(e => e.bundles?.some(b => b.id === bundleId));
@@ -341,72 +270,42 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } else {
         await loadEncheres();
       }
-    } catch (error) {
-      handleError(error, 'Deleting bundle');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const updateBundle = async (bundleData: Lot) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Update the lot
+    return runOperation('Updating bundle', async () => {
       await apiService.updateBundle(bundleData);
-
-      // Image uploads are not supported in the lightweight backend; ignore imageFile
-
-      await loadSpecificEnchere(bundleData.enchereId); // Reload this enchere
+      await loadSpecificEnchere(bundleData.enchereId);
       return true;
-    } catch (error) {
-      handleError(error, 'Updating bundle');
-      throw error;
-    }
+    }, { rethrow: true });
   };
 
   const addSale = async (saleData: Sale) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+    await runOperation('Recording sale', async () => {
       await apiService.sellBundle(
         saleData.bundleId,
         saleData.participantId,
         saleData.finalPrice
       );
 
-      await loadSpecificEnchere(saleData.enchereId); // Reload all encheres
-    } catch (error) {
-      handleError(error, 'Recording sale');
-      throw error;
-    }
+      await loadSpecificEnchere(saleData.enchereId);
+    }, { rethrow: true });
   };
 
   const getClientPurchases = async (enchereId: number, clientId: number) => {
-    try {
-      return await apiService.getClientPurchases(enchereId, clientId);
-    } catch (error) {
-      handleError(error, 'Getting client purchases');
-      return [];
-    }
+    return runOperation('Getting client purchases',
+      () => apiService.getClientPurchases(enchereId, clientId),
+      { manageLoading: false, fallback: [] }
+    );
   };
 
   // Update a global client (buyers directory / ClientDetail)
   const updateClient = async (data: Client) => {
-    try {
-      setLoading(true);
-      setError(null);
-
+    await runOperation('Updating client', async () => {
       await apiService.updateClient(data);
-
       await loadClients();
-    } catch (error) {
-      handleError(error, 'Updating client');
-      throw error;
-    } finally {
-      setLoading(false);
-    }
+    }, { rethrow: true });
   };
 
   return (

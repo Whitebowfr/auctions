@@ -1,6 +1,6 @@
 import { Box, CircularProgress, Typography } from '@mui/material';
 
-const Loading = ({ message = 'Loading...' }) => {
+const Loading = ({ message = 'Chargement...' }) => {
   return (
     <Box 
       sx={{ 
