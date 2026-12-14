@@ -1,10 +1,12 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import clientRoutes from './routes/clientRoutes.ts';
 import enchereRoutes from './routes/enchereRoutes.ts';
 import lotRoutes from './routes/lotRoutes.ts';
 import participationRoutes from './routes/participationRoutes.ts';
+import errorHandler from './middleware/errorHandler.ts';
 
 const app = express();
 const URL = process.env.REACT_APP_URL || "http://localhost:8080";
@@ -23,7 +25,10 @@ app.use('/api/encheres', enchereRoutes);
 app.use('/api/lots', lotRoutes);
 app.use('/api', participationRoutes); // Contains nested routes
 
-// Error handling middleware
+// Unknown API endpoints return JSON instead of falling through to the SPA shell
+app.use('/api', function(_: any, res) {
+  res.status(404).json({ message: 'Ressource introuvable' });
+});
 
 // Serve static frontend files
 app.use(express.static(path.join(import.meta.dirname, 'public')));
@@ -32,6 +37,9 @@ app.use(express.static(path.join(import.meta.dirname, 'public')));
 app.get('*', function(_: any, res) {
   res.sendFile(path.resolve(import.meta.dirname, './public/index.html'));
 });
+
+// Error handling middleware (must be registered last)
+app.use(errorHandler);
 
 // Initialize and start server
 const startServer = async () => {
@@ -45,4 +53,10 @@ const startServer = async () => {
   }
 };
 
-startServer();
+// Only start listening when this file is executed directly (not when imported by tests)
+const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMainModule) {
+  startServer();
+}
+
+export default app;

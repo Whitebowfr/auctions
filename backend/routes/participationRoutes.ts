@@ -27,4 +27,4 @@ router.delete('/participation/:id', asyncHandler(deleteParticipationById));
 
 router.patch('/participation/:id/payment', updatePaymentStatus);
 
-module.exports = router;
+export default router;

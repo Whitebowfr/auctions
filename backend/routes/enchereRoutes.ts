@@ -30,11 +30,11 @@ router.put('/:id', asyncHandler(updateEnchere));
 router.delete('/:id', asyncHandler(deleteEnchere));
 
 
-// GET /api/lots (from an enchere)
+// GET /api/encheres/:enchereId/lots
 router.get('/:enchereId/lots', asyncHandler(getLotsForEnchere));
 
 
-// POST /api/lots (create for an enchere)
+// POST /api/encheres/:enchereId/lots
 router.post('/:enchereId/lots', asyncHandler(createLot));
 
-module.exports = router;
+export default router;
