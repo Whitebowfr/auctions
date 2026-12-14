@@ -1,6 +1,5 @@
 import {
   ArrowBack,
-  DateRange,
   Email,
   Home,
   Inventory2,
@@ -38,11 +37,19 @@ const ParticipantDetail = () => {
   const [billDialog, setBillDialog] = useState(false);
 
   if (!auction) {
-    return <Alert severity="error">Enchère non trouvée.</Alert>;
+    return (
+      <Box className={styles.container}>
+        <Alert severity="error">Enchère non trouvée.</Alert>
+      </Box>
+    );
   }
 
   if (!participant) {
-    return <Alert severity="error">Participant non trouvé.</Alert>;
+    return (
+      <Box className={styles.container}>
+        <Alert severity="error">Participant non trouvé.</Alert>
+      </Box>
+    );
   }
 
   // The backend normalizer guarantees a client on every participation row
@@ -67,7 +74,6 @@ const ParticipantDetail = () => {
 
 
   const handleGenerateBill = async (customizations: any) => {
-    console.log(participant, customizations)
     const participationId = participant.id;
     // If the dialog passed selectedSaleIds, filter the purchaseDetails accordingly
     let filteredPurchases = purchaseDetails;
@@ -141,10 +147,6 @@ const ParticipantDetail = () => {
               <Home color="action" />
               <Typography>{pClient.address || "Pas d'adresse renseignée"}</Typography>
             </Box>
-            <Box className={styles.contactItem}>
-              <DateRange color="action" />
-              <Typography>Enregistré le : {new Date().toLocaleDateString("fr-FR")}</Typography>
-            </Box>
           </Box>
 
           {pClient.id && (
@@ -206,25 +208,6 @@ const ParticipantDetail = () => {
         >
           Générer la facture
         </Button>
-
-        {/*participantSales.length > 0 && (
-          <Button
-            variant="text"
-            color="primary"
-            startIcon={<PictureAsPdf />}
-            onClick={() => handleGenerateBill({})}
-            sx={{
-              textTransform: 'none',
-              fontWeight: 500,
-              '&:hover': {
-                transform: 'translateY(-1px)'
-              },
-              transition: 'all 0.2s'
-            }}
-          >
-            Télécharger facture rapide
-          </Button>
-        )*/}
 
         {participant.paid !== null && participant.paid !== undefined && (
           <Button

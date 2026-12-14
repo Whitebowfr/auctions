@@ -35,6 +35,7 @@ import {
   Edit
 } from '@mui/icons-material';
 import { useAuction } from '../../context/AuctionContext.tsx';
+import Loading from '../../components/common/Loading.tsx';
 import tableStyles from '../../components/ModernTable.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import styles from './ClientDetail.module.css';
@@ -43,7 +44,7 @@ import { formatCurrency, formatAsPhoneNumber, validatePhoneNumber, formatDate } 
 const ClientDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { clients: globalParticipants, encheres, updateClient } = useAuction();
+  const { clients: globalParticipants, encheres, updateClient, loading } = useAuction();
   const [tabValue, setTabValue] = useState(0);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -55,6 +56,14 @@ const ClientDetail = () => {
   });
 
   const client = globalParticipants.find(c => c.id === parseInt(id!));
+
+  if (!client && loading) {
+    return (
+      <Box className={styles.container}>
+        <Loading message="Chargement de l'acheteur..." />
+      </Box>
+    );
+  }
 
   if (!client) {
     return (
@@ -410,7 +419,7 @@ const ClientDetail = () => {
         className={dialogStyles.modernDialog}
       >
         <DialogTitle className={dialogStyles.dialogTitle}>
-          Modifier les informations du client
+          Modifier les informations de l'acheteur
         </DialogTitle>
         <DialogContent className={dialogStyles.dialogContent}>
           <Grid container spacing={3} sx={{ mt: 0.5 }}>
