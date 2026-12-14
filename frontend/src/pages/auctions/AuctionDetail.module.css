@@ -1,0 +1,47 @@
+.container {
+  padding: 24px 0;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.backButton {
+  background: transparent !important;
+  color: #64748b !important;
+  text-transform: none !important;
+  font-weight: 500 !important;
+  border-radius: 8px !important;
+  padding: 8px 16px !important;
+}
+
+.backButton:hover {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+
+.title {
+  font-weight: 700 !important;
+  font-size: 2.25rem !important;
+  color: #0f172a;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+.tabsContainer {
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  margin-bottom: 24px;
+}
+
+.filterBar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.emptyRow {
+  text-align: center;
+  padding: 32px 16px !important;
+  color: #64748b;
+}

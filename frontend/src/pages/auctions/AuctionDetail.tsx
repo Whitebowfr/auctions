@@ -14,11 +14,11 @@ import {
   IconButton,
   MenuItem,
   Paper,
-  Stack,
   Tab,
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Tabs,
@@ -31,9 +31,12 @@ import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../
 import Loading from '../../components/common/Loading.tsx';
 import ParticipantForm from '../../components/participants/ParticipantForm.tsx';
 import PaymentStatusChip from '../../components/PaymentStatusChip.tsx';
+import dialogStyles from '../../components/ModernDialog.module.css';
+import tableStyles from '../../components/ModernTable.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
 import { bundleWithSuffixSorter } from '../../utils/bundleUtils.ts';
+import styles from './AuctionDetail.module.css';
 
 type ParticipantFormType = Omit<Partial<Participation>, 'client'> & {
   client: Partial<Client>
@@ -106,6 +109,9 @@ const AuctionDetail = () => {
   if (!auction) {
     return <Loading message="Chargement de la vente..." />;
   }
+
+  const visibleParticipants = (auction.participants ?? [])
+    .filter(p => !filterNoBuys || (auction.bundles ?? []).some(s => s.soldTo?.id === p.client?.id));
 
 
   const getNextBundleNumber = () => {
@@ -316,15 +322,19 @@ const AuctionDetail = () => {
   };
 
   return (
-    <Box>
-      {loading && <CircularProgress aria-label="chargement..." />}
+    <Box className={styles.container}>
+      {loading && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+          <CircularProgress aria-label="chargement..." />
+        </Box>
+      )}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Button onClick={() => navigate('/')}>← Retour aux ventes</Button>
-        <Typography variant="h4">{auction.name}</Typography>
+        <Button onClick={() => navigate('/')} className={styles.backButton}>← Retour aux ventes</Button>
+        <Typography variant="h4" className={styles.title}>{auction.name}</Typography>
         <Box />
       </Box>
 
-      <Paper sx={{ p: 1, mb: 3 }}>
+      <Paper className={styles.tabsContainer} sx={{ p: 1 }}>
         <Tabs value={tabIndex} onChange={handleTabChange}>
           <Tab label="Lots" />
           <Tab label="Participants" />
@@ -332,16 +342,16 @@ const AuctionDetail = () => {
       </Paper>
 
       {tabIndex === 0 && (
-        <Paper sx={{ p: 2, mb: 3 }}>
+        <TableContainer component={Paper} className={tableStyles.tableContainer} sx={{ marginTop: 0 }}>
           <Table>
-            <TableHead>
+            <TableHead className={tableStyles.tableHeader}>
               <TableRow>
-                <TableCell>N. lot</TableCell>
-                <TableCell>Descriptif</TableCell>
-                <TableCell>Prix d'Adjudication</TableCell>
-                <TableCell>Total avec frais</TableCell>
-                <TableCell>Acheteur</TableCell>
-                <TableCell>Actions</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>N. lot</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>Descriptif</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>Prix d'adjudication</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>Total avec frais</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>Acheteur</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -351,7 +361,7 @@ const AuctionDetail = () => {
                 .map((b) => {
                   const isEditing = editingBundleId === b.id;
                   return (
-                    <TableRow key={b.id}>
+                    <TableRow key={b.id} className={tableStyles.tableRow}>
                       <TableCell>
                         {isEditing ? (
                           <TextField
@@ -428,11 +438,11 @@ const AuctionDetail = () => {
                           sx={{ minWidth: 200 }}
                           renderOption={(props, option) => (
                             <li {...props}>
-                              <Box sx={{ display: 'inline-block', bgcolor: '#1976d2', color: '#fff', px: 1, py: '2px', borderRadius: 1, mr: 1, fontSize: '0.8rem' }}>
+                              <Box sx={{ display: 'inline-block', bgcolor: 'primary.main', color: '#fff', px: 1, py: '2px', borderRadius: 1, mr: 1, fontSize: '0.8rem' }}>
                                 {option.localNumber || '-'}
                               </Box>
                               <span>{option.client?.name}</span>
-                              {option.client?.email && <span style={{ color: '#666', marginLeft: 8 }}>({option.client.email})</span>}
+                              {option.client?.email && <span style={{ color: 'text.secondary', marginLeft: 8 }}>({option.client.email})</span>}
                             </li>
                           )}
                         />
@@ -440,7 +450,6 @@ const AuctionDetail = () => {
                           const buyerId = b.soldToId ?? b.soldTo?.id;
                           if (!buyerId) return null;
                           const buyer = (auction.participants ?? []).find(p => p.clientId ?? p.client?.id === buyerId);
-                          console.log(b, auction.participants)
                           if (!buyer || buyer.paid === null || buyer.paid === undefined) return null;
                           return PaymentStatusChip({ bought: true, paid: buyer.paid });
                         })()}
@@ -518,11 +527,8 @@ const AuctionDetail = () => {
                     onKeyDown={handleAddBundleOnEnter}
                   />
                 </TableCell>
-                <TableCell>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    {/* Buyer column intentionally left empty for add button */}
-                  </Stack>
-                </TableCell>
+                <TableCell />
+                <TableCell />
                 <TableCell>
                   <IconButton size="small" onClick={handleAddBundleInline} disabled={submitting || !newBundleName}>
                     <AddIcon />
@@ -531,7 +537,7 @@ const AuctionDetail = () => {
               </TableRow>
             </TableBody>
           </Table>
-        </Paper>
+        </TableContainer>
       )}
 
       {tabIndex === 1 && (
@@ -558,41 +564,40 @@ const AuctionDetail = () => {
             </Box>
           </Box>
 
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+          <Box className={styles.filterBar}>
             <Button
               variant={filterNoBuys ? 'contained' : 'outlined'}
               size="small"
-              color="warning"
+              color="primary"
               onClick={() => setFilterNoBuys(prev => !prev)}
-              sx={{ textTransform: 'none', borderRadius: '999px' }}
+              sx={{ borderRadius: '999px' }}
             >
               {filterNoBuys ? 'Afficher tous' : 'Acheteurs uniquement'}
             </Button>
             <Button
               variant="outlined"
               size="small"
-              sx={{ ml: 2, textTransform: 'none', borderRadius: '999px' }}
+              sx={{ borderRadius: '999px' }}
               onClick={() => setTransferDialogOpen(true)}
             >
               Dupliquer les participants
             </Button>
           </Box>
 
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Numéro</TableCell>
-                <TableCell>Nom</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>Téléphone</TableCell>
-                <TableCell>Facture</TableCell>
-                <TableCell>Actions</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(auction.participants ?? [])
-                .filter(p => !filterNoBuys || (auction.bundles ?? []).some(s => s.soldTo?.id === p.client?.id))
-                .map((p) => (
+          <TableContainer component={Paper} className={tableStyles.tableContainer} sx={{ marginTop: 0, boxShadow: 'none' }}>
+            <Table>
+              <TableHead className={tableStyles.tableHeader}>
+                <TableRow>
+                  <TableCell className={tableStyles.tableHeaderCell}>Numéro</TableCell>
+                  <TableCell className={tableStyles.tableHeaderCell}>Nom</TableCell>
+                  <TableCell className={tableStyles.tableHeaderCell}>Email</TableCell>
+                  <TableCell className={tableStyles.tableHeaderCell}>Téléphone</TableCell>
+                  <TableCell className={tableStyles.tableHeaderCell}>Facture</TableCell>
+                  <TableCell className={tableStyles.tableHeaderCell}>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {visibleParticipants.map((p) => (
                   <TableRow
                     key={p.client?.id}
                     hover
@@ -623,15 +628,23 @@ const AuctionDetail = () => {
                     </TableCell>
                   </TableRow>
                 ))}
-            </TableBody>
-          </Table>
+                {visibleParticipants.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className={styles.emptyRow}>
+                      {filterNoBuys ? 'Aucun acheteur pour le moment' : 'Aucun participant pour le moment'}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
         </Paper>
       )}
 
       {/* Transfer dialog */}
-      <Dialog open={transferDialogOpen} onClose={() => setTransferDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Dupliquer les participants</DialogTitle>
-        <DialogContent>
+      <Dialog open={transferDialogOpen} onClose={() => setTransferDialogOpen(false)} maxWidth="sm" fullWidth className={dialogStyles.modernDialog}>
+        <DialogTitle className={dialogStyles.dialogTitle}>Dupliquer les participants</DialogTitle>
+        <DialogContent className={dialogStyles.dialogContent}>
           <Typography sx={{ mb: 2 }}>Sélectionnez la vente de destination. Les participants existants seront remplacés.</Typography>
           <TextField
             select
@@ -649,10 +662,11 @@ const AuctionDetail = () => {
             ))}
           </TextField>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setTransferDialogOpen(false)}>Annuler</Button>
+        <DialogActions className={dialogStyles.dialogActions}>
+          <Button onClick={() => setTransferDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
           <Button
             variant="contained"
+            className={dialogStyles.primaryButton}
             disabled={!transferTargetId || transfering || transferTargetId === auction.id}
             onClick={async () => {
               if (!transferTargetId) return;
@@ -670,7 +684,6 @@ const AuctionDetail = () => {
               try {
                 setTransfering(true);
                 // Fetch source and target participants
-                console.log("here")
                 const source = await apiService.getParticipants(auction.id);
                 const target = await apiService.getParticipants(transferTargetId);
 
