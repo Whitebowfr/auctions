@@ -1,0 +1,100 @@
+/**
+ * Unit tests for the db module (no HTTP).
+ * Runs against an isolated temp DATA_DIR set before import.
+ */
+import { mkdtempSync } from 'fs';
+import { tmpdir } from 'os';
+import path from 'path';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+const dataDir = mkdtempSync(path.join(tmpdir(), 'encheres-db-unit-'));
+process.env.DATA_DIR = dataDir;
+process.env.NODE_ENV = 'test';
+
+const db = (await import('../db.ts')).default;
+
+describe('db module', () => {
+  it('assigns sequential ids on insert', () => {
+    const first = db.insert('clients', { name: 'Client Un' });
+    const second = db.insert('clients', { name: 'Client Deux' });
+    assert.equal(first.id, 1);
+    assert.equal(second.id, 2);
+  });
+
+  it('honours an explicit free id, but never collides', () => {
+    const explicit = db.insert('clients', { id: 50, name: 'Client Cinquante' });
+    assert.equal(explicit.id, 50);
+
+    const collision = db.insert('clients', { id: 50, name: 'Client Conflit' });
+    assert.notEqual(collision.id, 50, 'should fall back to the next free id');
+  });
+
+  it('reads back with getById / findBy', () => {
+    const found = db.getById('clients', 50);
+    assert.ok(found);
+    assert.equal(found.name, 'Client Cinquante');
+
+    const byName = db.findBy('clients', 'name', 'Client Un');
+    assert.equal(byName.length, 1);
+    assert.equal(byName[0].id, 1);
+  });
+
+  it('getAll returns copies (mutating the result does not corrupt the store)', () => {
+    const clients = db.getAll('clients');
+    clients.push({ id: 9999, name: 'Intrus' } as any);
+    assert.ok(!db.getAll('clients').some(c => c.id === 9999));
+  });
+
+  it('normalizes snake_case lot payloads', () => {
+    const lot = db.insert('lots', {
+      enchere_id: 1,
+      name: 'Lot legacy',
+      starting_price: 75,
+      sold_price: 120,
+      number: '9bis',
+    } as any);
+    assert.equal(lot.enchereId, 1);
+    assert.equal(lot.startingPrice, 75);
+    assert.equal(lot.soldPrice, 120);
+    assert.equal(lot.number, '9bis');
+  });
+
+  it('updates in place and keeps the id immutable', () => {
+    const client = db.insert('clients', { name: 'Client Modifiable' });
+    const updated = db.update('clients', client.id, { name: 'Client Modifié', id: 12345 });
+    assert.equal(updated!.id, client.id, 'id must not change');
+    assert.equal(updated!.name, 'Client Modifié');
+    assert.equal(db.update('clients', 999999, { name: 'X' }), null);
+  });
+
+  it('removes rows and reports missing ids', () => {
+    const client = db.insert('clients', { name: 'Client Éphémère' });
+    assert.equal(db.remove('clients', client.id), true);
+    assert.equal(db.remove('clients', client.id), false);
+    assert.equal(db.getById('clients', client.id), undefined);
+  });
+
+  it('removeWhere deletes every matching row in one go', () => {
+    const enchere = db.insert('encheres', { name: 'VENTE REMOVEWHERE', date: '2026-01-01' });
+    db.insert('clients', { name: 'Participante Un' });
+    db.insert('clients', { name: 'Participante Deux' });
+    db.insert('clients', { name: 'Participante Trois' });
+    const participants = db.getAll('clients').filter(c => c.name.startsWith('Participante'));
+    participants.forEach((c, i) => db.insert('participation', { enchereId: enchere.id, clientId: c.id, localNumber: i + 1 }));
+    // One unrelated row that must survive
+    db.insert('participation', { enchereId: enchere.id + 1000, clientId: 1, localNumber: 99 });
+
+    const removed = db.removeWhere('participation', p => p.enchereId === enchere.id);
+    assert.equal(removed, participants.length);
+    assert.ok(db.getAll('participation').every(p => p.enchereId !== enchere.id));
+    assert.ok(db.getAll('participation').length >= 1, 'unrelated rows survive');
+    assert.equal(db.removeWhere('participation', p => p.enchereId === enchere.id), 0, 'second pass removes nothing');
+  });
+
+  it('persists data across loadData calls', () => {
+    db.insert('clients', { name: 'Client Persistant' });
+    const reloaded = db.loadData();
+    assert.ok(reloaded.clients.some(c => c.name === 'Client Persistant'));
+  });
+});
