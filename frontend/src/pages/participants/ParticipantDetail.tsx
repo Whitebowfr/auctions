@@ -22,9 +22,9 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import BillCustomizationDialog from '../../components/participants/BillCustomizationDialog.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
-import { formatCurrency } from '../../utils/formatters.tsx';
-import { setParticipationPaymentStatus } from '../../utils/paymentStatus.tsx';
-import { downloadPDF, generateAndDownloadBill, generateParticipantBill } from '../../utils/pdfUtils.tsx';
+import { formatCurrency } from '../../utils/formatters.ts';
+import { setParticipationPaymentStatus } from '../../utils/paymentStatus.ts';
+import { downloadPDF, generateAndDownloadBill, generateParticipantBill } from '../../utils/pdfUtils.ts';
 import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
@@ -32,8 +32,8 @@ const ParticipantDetail = () => {
   const navigate = useNavigate();
   const { encheres, loadEncheres } = useAuction();
 
-  const auction = encheres.find(a => a.id === parseInt(auctionId));
-  const participant = auction?.participants.find(p => p.client.id === parseInt(participantId));
+  const auction = encheres.find(a => a.id === parseInt(auctionId!));
+  const participant = (auction?.participants ?? []).find(p => p.client?.id === parseInt(participantId!));
 
   const [billDialog, setBillDialog] = useState(false);
 
@@ -45,17 +45,20 @@ const ParticipantDetail = () => {
     return <Alert severity="error">Participant non trouvé.</Alert>;
   }
 
+  // The backend normalizer guarantees a client on every participation row
+  const pClient = participant.client!;
+
   // Get all sales for this participant in this auction
-  const participantSales = auction.bundles.filter(sale => sale.soldTo.id === participant.client.id);
+  const participantSales = (auction.bundles ?? []).filter(sale => sale.soldTo?.id === pClient.id);
 
   // Calculate totals using the correct field names
   const totalSpent = participantSales.reduce((sum, sale) => sum + (sale.finalPrice || 0), 0);
-  const totalOwed = totalSpent + totalSpent * auction.managementFeeRate / 100 * 1.2;
+  const totalOwed = totalSpent + totalSpent * auction.managementFeeRate! / 100 * 1.2;
   const totalItems = participantSales.length;
 
   // Get bundle details for each purchase
   const purchaseDetails = participantSales.map(sale => {
-    const bundle = auction.bundles.find(b => b.id === sale.id);
+    const bundle = (auction.bundles ?? []).find(b => b.id === sale.id);
     return {
       ...sale,
       bundle: bundle
@@ -65,7 +68,7 @@ const ParticipantDetail = () => {
 
   const handleGenerateBill = async (customizations: any) => {
     console.log(participant, customizations)
-    const participationId = participant.client.id;
+    const participationId = participant.id;
     // If the dialog passed selectedSaleIds, filter the purchaseDetails accordingly
     let filteredPurchases = purchaseDetails;
     if (customizations && Array.isArray(customizations.selectedSaleIds)) {
@@ -80,7 +83,7 @@ const ParticipantDetail = () => {
     if (!participationId) {
       // fallback: no participation_id available, just download without marking
       const doc = generateParticipantBill(participant, filteredPurchases, auction, customizations);
-      downloadPDF(doc, `facture-${participant.client.name.replace(/\s+/g, '-').toLowerCase()}-${auction.id}.pdf`);
+      downloadPDF(doc, `facture-${pClient.name.replace(/\s+/g, '-').toLowerCase()}-${auction.id}.pdf`);
       return;
     }
 
@@ -95,7 +98,7 @@ const ParticipantDetail = () => {
   };
 
   const handleResetPaymentStatus = async () => {
-    const participationId = participant.client.id;
+    const participationId = participant.id;
     if (!participationId) return;
     try {
       await setParticipationPaymentStatus(participationId, null);
@@ -118,7 +121,7 @@ const ParticipantDetail = () => {
       <Box className={styles.header}>
         <Paper className={styles.participantInfo}>
           <Typography variant="h3" className={styles.participantName}>
-            {participant.client.name}
+            {pClient.name}
           </Typography>
 
           <Box className={styles.bidderNumber}>
@@ -128,15 +131,15 @@ const ParticipantDetail = () => {
           <Box className={styles.contactInfo}>
             <Box className={styles.contactItem}>
               <Email color="action" />
-              <Typography>{participant.client.email || "Pas d'email renseigné"}</Typography>
+              <Typography>{pClient.email || "Pas d'email renseigné"}</Typography>
             </Box>
             <Box className={styles.contactItem}>
               <Smartphone color="action" />
-              <Typography>{participant.client.phone || 'Pas de numéro renseigné'}</Typography>
+              <Typography>{pClient.phone || 'Pas de numéro renseigné'}</Typography>
             </Box>
             <Box className={styles.contactItem}>
               <Home color="action" />
-              <Typography>{participant.client.address || "Pas d'adresse renseignée"}</Typography>
+              <Typography>{pClient.address || "Pas d'adresse renseignée"}</Typography>
             </Box>
             <Box className={styles.contactItem}>
               <DateRange color="action" />
@@ -144,7 +147,7 @@ const ParticipantDetail = () => {
             </Box>
           </Box>
 
-          {participant.client.id && (
+          {pClient.id && (
             <Chip
               label="Ancien participant"
               color="success"
@@ -287,7 +290,7 @@ const ParticipantDetail = () => {
               {formatCurrency(totalOwed)}
             </Typography>
             <Typography className={styles.summaryLabel}>
-              (Dont Honoraires : {formatCurrency(totalSpent * auction.managementFeeRate / 100 * 1.2)} TTC)
+              (Dont Honoraires : {formatCurrency(totalSpent * auction.managementFeeRate! / 100 * 1.2)} TTC)
             </Typography>
           </Paper>
         </>

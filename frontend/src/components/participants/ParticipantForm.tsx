@@ -8,8 +8,35 @@ import {
 } from '@mui/material';
 import styles from './ParticipantForm.module.css';
 import dialogStyles from '../ModernDialog.module.css';
-import { validatePhoneNumber } from '../../utils/formatters';
 import { useState, useEffect } from 'react';
+import type { ChangeEvent, KeyboardEvent, SyntheticEvent } from 'react';
+
+/**
+ * Canonical shape (used by AuctionDetail): client fields nested under `client`,
+ * bidder number under `localNumber`. The flat fields are legacy — only the
+ * (currently unrouted) ParticipantManagement page still passes them.
+ */
+type ParticipantFormShape = {
+  client?: { name?: string; email?: string; phone?: string; address?: string; notes?: string };
+  localNumber?: number;
+  name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  notes?: string;
+};
+
+type ParticipantFormProps = {
+  participantForm: ParticipantFormShape;
+  handleFormChange: (field: string, value: any) => void;
+  selectedParticipant?: { id?: number } | null;
+  isNewParticipant?: boolean;
+  // freeSolo Autocomplete: options may be clients or synthetic "add" entries
+  availableParticipants: any[];
+  handleParticipantSelect: (event: SyntheticEvent, value: any) => void;
+  auctionParticipants?: Array<{ id?: number; localNumber?: number }>;
+  onEnter?: (event?: KeyboardEvent) => void;
+};
 
 const ParticipantForm = ({
   participantForm,
@@ -20,16 +47,19 @@ const ParticipantForm = ({
   handleParticipantSelect,
   auctionParticipants = [],
   onEnter
-}) => {
+}: ParticipantFormProps) => {
   const [nextAvailableNumber, setNextAvailableNumber] = useState(1);
   const [bidderNumberError, setBidderNumberError] = useState('');
+
+  // Support both the nested (canonical) and legacy flat form shapes
+  const formClient = participantForm.client ?? participantForm;
 
   // Find next available bidder number
   useEffect(() => {
     // Get all used bidder numbers
-    const usedNumbers = auctionParticipants.map(p =>
-      parseInt(p.local_number)
-    ).filter(num => !isNaN(num));
+    const usedNumbers = auctionParticipants
+      .map(p => p.localNumber)
+      .filter((n): n is number => typeof n === 'number' && !isNaN(n));
 
     // Find next available number
     let nextNumber = 1;
@@ -39,21 +69,22 @@ const ParticipantForm = ({
 
     setNextAvailableNumber(nextNumber);
 
-    // Set default bidder number if none is selected
-    if (!participantForm.local_number) {
-      handleFormChange('local_number', nextNumber.toString());
+    // Set default bidder number if none is set yet (-1 = unset)
+    if (!participantForm.localNumber || participantForm.localNumber < 1) {
+      handleFormChange('localNumber', String(nextNumber));
     }
-  }, [auctionParticipants, participantForm.local_number, handleFormChange]);
+  }, [auctionParticipants, participantForm.localNumber, handleFormChange]);
 
   // Validate bidder number
-  const validateBidderNumber = (value) => {
+  const validateBidderNumber = (value: string) => {
     if (!value) return 'Le numéro d\'enchérisseur est requis';
 
     const usedNumbers = auctionParticipants
       .filter(p => p.id !== selectedParticipant?.id) // Exclude current participant
-      .map(p => p.local_number);
+      .map(p => p.localNumber)
+      .filter((n): n is number => typeof n === 'number');
 
-    if (usedNumbers.includes(value)) {
+    if (usedNumbers.includes(Number(value))) {
       return 'Ce numéro est déjà utilisé';
     }
 
@@ -61,17 +92,17 @@ const ParticipantForm = ({
   };
 
   // Handle bidder number change
-  const handleBidderNumberChange = (e) => {
+  const handleBidderNumberChange = (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     const error = validateBidderNumber(value);
     setBidderNumberError(error);
-    handleFormChange('local_number', value);
+    handleFormChange('localNumber', value);
   };
 
   return (
     <Box className={styles.formContainer}>
       <Autocomplete
-        value={participantForm.name}
+        value={formClient.name || null}
         onChange={handleParticipantSelect}
         options={availableParticipants}
         getOptionLabel={(option) =>
@@ -144,7 +175,7 @@ const ParticipantForm = ({
             fullWidth
             label="Numéro d'enchérisseur"
             type="number"
-            value={participantForm.local_number || ''}
+            value={participantForm.localNumber && participantForm.localNumber > 0 ? String(participantForm.localNumber) : ''}
             onChange={handleBidderNumberChange}
             className={dialogStyles.modernTextField}
             error={!!bidderNumberError}
@@ -160,7 +191,7 @@ const ParticipantForm = ({
             fullWidth
             label="Email"
             type="email"
-            value={participantForm.email}
+            value={formClient.email}
             onChange={(e) => handleFormChange('email', e.target.value)}
             className={dialogStyles.modernTextField}
             required={isNewParticipant}
@@ -172,7 +203,7 @@ const ParticipantForm = ({
             label="Téléphone"
             type='phone'
             placeholder='06 00 00 00 00'
-            value={participantForm.phone}
+            value={formClient.phone}
             onChange={(e) => handleFormChange('phone', e.target.value)}
             className={dialogStyles.modernTextField}
           />
@@ -184,7 +215,7 @@ const ParticipantForm = ({
             multiline
             minRows={2}
             maxRows={4}
-            value={participantForm.address}
+            value={formClient.address}
             onChange={(e) => handleFormChange('address', e.target.value)}
             className={dialogStyles.modernTextField}
           />
@@ -195,7 +226,7 @@ const ParticipantForm = ({
             multiline
             rows={2}
             label="Notes (optionnel)"
-            value={participantForm.notes}
+            value={formClient.notes}
             onChange={(e) => handleFormChange('notes', e.target.value)}
             className={dialogStyles.modernTextField}
           />

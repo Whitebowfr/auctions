@@ -1,6 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
 import CheckIcon from '@mui/icons-material/Check';
 import DeleteIcon from '@mui/icons-material/Delete';
+import CircularProgress from '@mui/material/CircularProgress';
 import EditIcon from '@mui/icons-material/Edit';
 import {
   Autocomplete,
@@ -26,13 +27,13 @@ import {
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Client, Enchere, Lot, Participation } from '../../../../types.ts';
+import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../../types.ts';
 import Loading from '../../components/common/Loading.tsx';
 import ParticipantForm from '../../components/participants/ParticipantForm.tsx';
 import PaymentStatusChip from '../../components/PaymentStatusChip.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
-import { apiService } from '../../services/api.tsx';
-import { bundleWithSuffixSorter } from '../../utils/bundleUtils.tsx';
+import { apiService } from '../../services/api.ts';
+import { bundleWithSuffixSorter } from '../../utils/bundleUtils.ts';
 
 type ParticipantFormType = Omit<Partial<Participation>, 'client'> & {
   client: Partial<Client>
@@ -43,7 +44,7 @@ const AuctionDetail = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading } = useAuction();
-  const auction: Enchere = encheres.find((a: Enchere) => a.id === parseInt(id));
+  const auction = encheres.find((a: Enchere) => a.id === parseInt(id!));
 
   // Determine initial tab from query param (?tab=participants) or default to 0 (Lots)
   const searchParams = new URLSearchParams(location.search);
@@ -65,8 +66,8 @@ const AuctionDetail = () => {
   }, [id, auction, loadSpecificEnchere]);
 
   // Bundles inline edit state
-  const [bundlePrices, setBundlePrices] = useState({});
-  const [bundleBuyers, setBundleBuyers] = useState({});
+  const [bundlePrices, setBundlePrices] = useState<Record<number, any>>({});
+  const [bundleBuyers, setBundleBuyers] = useState<Record<number, any>>({});
 
   // Inline add row state
   const [newBundleName, setNewBundleName] = useState('');
@@ -75,15 +76,15 @@ const AuctionDetail = () => {
 
   // Participant form state (show inline)
   const [participantForm, setParticipantForm] = useState<ParticipantFormType>({ client: { name: '', email: '', phone: '', address: '', notes: '' }, localNumber: -1 });
-  const [selectedParticipant, setSelectedParticipant] = useState(null);
+  const [selectedParticipant, setSelectedParticipant] = useState<Participation | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
-  const [transferTargetId, setTransferTargetId] = useState(null);
+  const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   const [transfering, setTransfering] = useState(false);
 
   // Inline bundle edit state (number + name)
-  const [editingBundleId, setEditingBundleId] = useState(null);
+  const [editingBundleId, setEditingBundleId] = useState<number | null>(null);
   const [editFields, setEditFields] = useState({ number: '', name: '' });
 
   // Filter participants with no purchases
@@ -92,9 +93,9 @@ const AuctionDetail = () => {
   useEffect(() => {
     if (!auction) return;
 
-    const prices = {};
-    const buyers = {};
-    auction.bundles.forEach(b => {
+    const prices: Record<number, any> = {};
+    const buyers: Record<number, any> = {};
+    (auction.bundles ?? []).forEach(b => {
       prices[b.id] = b.finalPrice ?? b.startingPrice ?? '';
       buyers[b.id] = b.soldTo ?? '';
     });
@@ -118,7 +119,7 @@ const AuctionDetail = () => {
       const match = str.match(/^(\d+)([a-zA-Z]*)$/);
       if (!match) return { base: 0, suffix: 0 };
       const base = parseInt(match[1], 10);
-      const sufMap = { 'bis': 1, 'ter': 2, 'quater': 3 };
+      const sufMap: Record<string, number> = { 'bis': 1, 'ter': 2, 'quater': 3 };
       const sufKey = (match[2] || '').toLowerCase();
       return { base, suffix: sufMap[sufKey] || 0 };
     };
@@ -213,16 +214,14 @@ const AuctionDetail = () => {
   const handleSubmitParticipant = async () => {
     setSubmitting(true);
     try {
-      let participantPayload: ParticipantFormType = participantForm;
-
-      if (selectedParticipant && selectedParticipant.id) {
-        // Ensure we create or update client record first via addParticipant implementation
-        participantPayload.client.id = selectedParticipant.id;
-      }
-      if (!participantPayload.client.id) {
-        throw new Error('Client ID is required to add participant');
-      }
-      await addParticipant(auction.id, participantPayload as Participation);
+      // Build a fresh payload (no state mutation). When no client id is set,
+      // addParticipant creates the client first via addOrUpdateClient.
+      const participantPayload: ParticipantFormType = {
+        ...participantForm,
+        client: { ...participantForm.client, id: selectedParticipant?.id ?? participantForm.client?.id }
+      };
+      // The form keeps every client field optional; the backend validates ('Le nom est requis')
+      await addParticipant(auction.id, participantPayload as { client: UnfinishedClient; localNumber?: number });
       setParticipantForm({ client: { name: '', email: '', phone: '', address: '', notes: '' }, localNumber: -1 });
       setSelectedParticipant(null);
     } catch (e) {
@@ -233,7 +232,11 @@ const AuctionDetail = () => {
   };
 
   const handleFormChange = (field: string, value: any) => {
-    setParticipantForm(prev => ({ ...prev, [field]: value }));
+    setParticipantForm(prev =>
+      field === 'localNumber'
+        ? { ...prev, localNumber: Number(value) }
+        : { ...prev, client: { ...prev.client, [field]: value } }
+    );
   };
 
   const handleParticipantSelect = async (_: React.SyntheticEvent, value: any) => {
@@ -247,14 +250,14 @@ const AuctionDetail = () => {
     if (typeof value === 'string') {
       // freeSolo string -> new participant
       setSelectedParticipant(null);
-      setParticipantForm(prev => ({ ...prev, name: value }));
+      setParticipantForm(prev => ({ ...prev, client: { ...prev.client, name: value } }));
       return;
     }
 
     if (value.isAddOption) {
       // Add new name
       setSelectedParticipant(null);
-      setParticipantForm(prev => ({ ...prev, name: value.inputValue }));
+      setParticipantForm(prev => ({ ...prev, client: { ...prev.client, name: value.inputValue } }));
       return;
     }
 
@@ -295,11 +298,11 @@ const AuctionDetail = () => {
     }
   };
 
-  const handleBuyerSelect = async (bundleId: number, participant: Participation) => {
-    const participantId = participant ? participant.client.id : null;
+  const handleBuyerSelect = async (bundleId: number, participant: Participation | null) => {
+    const participantId = participant?.client?.id ?? null;
     setBundleBuyers(prev => ({ ...prev, [bundleId]: participantId }));
 
-    const priceValue = bundlePrices[bundleId] || (auction.bundles.find(b => b.id === bundleId)?.startingPrice);
+    const priceValue = bundlePrices[bundleId] || ((auction.bundles ?? []).find(b => b.id === bundleId)?.startingPrice);
     if (participantId && priceValue) {
       setSubmitting(true);
       try {
@@ -314,6 +317,7 @@ const AuctionDetail = () => {
 
   return (
     <Box>
+      {loading && <CircularProgress aria-label="chargement..." />}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <Button onClick={() => navigate('/')}>← Retour aux ventes</Button>
         <Typography variant="h4">{auction.name}</Typography>
@@ -341,7 +345,7 @@ const AuctionDetail = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {auction.bundles
+              {(auction.bundles ?? [])
                 .slice()
                 .sort((a, b) => bundleWithSuffixSorter(a.number, b.number))
                 .map((b) => {
@@ -379,15 +383,14 @@ const AuctionDetail = () => {
                           type="number"
                           size="small"
                           placeholder={''}
-                          value={bundlePrices[b.id] ?? ''}
+                          value={b.finalPrice ?? b.startingPrice ?? ''}
                           onChange={(e) => handlePriceChange(b.id, e.target.value)}
                           onBlur={() => handlePriceBlur(b.id)}
                         />
                       </TableCell>
                       <TableCell>
                         {(() => {
-                          const raw = bundlePrices[b.id];
-                          const priceNum = raw ? parseFloat(raw) : null;
+                          const priceNum = b.finalPrice ?? b.startingPrice;
                           if (!priceNum || Number.isNaN(priceNum)) return '';
                           const commissionRate = 0.119; // 11.9%
                           const vatRate = 0.20; // 20% on the commission
@@ -399,46 +402,47 @@ const AuctionDetail = () => {
                       </TableCell>
                       <TableCell>
                         <Autocomplete
-                          options={auction.participants}
+                          options={auction.participants ?? []}
                           getOptionLabel={(opt) => {
                             if (!opt) return '';
                             const num = opt.localNumber ? String(opt.localNumber) : '';
-                            return num ? `${num} - ${opt.client.name}` : opt.client.name;
+                            return num ? `${num} - ${opt.client?.name}` : `${opt.client?.name}`;
                           }}
                           filterOptions={(options, state) => {
                             const input = state.inputValue.trim().toLowerCase();
                             if (!input) return options;
                             return options.filter((opt) => {
                               if (!opt) return false;
-                              const nameMatch = opt.client.name && opt.client.name.toLowerCase().includes(input);
+                              const nameMatch = opt.client?.name && opt.client.name.toLowerCase().includes(input);
                               const localNumStr = opt.localNumber != null ? String(opt.localNumber) : '';
                               const localMatch = localNumStr && localNumStr.toLowerCase().includes(input);
                               return nameMatch || localMatch;
                             });
                           }}
-                          value={auction.participants.find(p => p.client.id === bundleBuyers[b.id]) || null}
+                          value={(auction.participants ?? []).find(p => p.client?.id === (b.soldToId || b.soldTo?.id)) || null}
                           onChange={(_, value) => handleBuyerSelect(b.id, value)}
                           renderInput={(params) => (
                             <TextField {...params} size="small" placeholder="Sélectionner un acheteur" />
                           )}
-                          isOptionEqualToValue={(option, value) => option.client.id === value.client.id}
+                          isOptionEqualToValue={(option, value) => option.client?.id === value.client?.id}
                           sx={{ minWidth: 200 }}
                           renderOption={(props, option) => (
                             <li {...props}>
                               <Box sx={{ display: 'inline-block', bgcolor: '#1976d2', color: '#fff', px: 1, py: '2px', borderRadius: 1, mr: 1, fontSize: '0.8rem' }}>
                                 {option.localNumber || '-'}
                               </Box>
-                              <span>{option.client.name}</span>
-                              {option.client.email && <span style={{ color: '#666', marginLeft: 8 }}>({option.client.email})</span>}
+                              <span>{option.client?.name}</span>
+                              {option.client?.email && <span style={{ color: '#666', marginLeft: 8 }}>({option.client.email})</span>}
                             </li>
                           )}
                         />
                         {(() => {
-                          const buyerId = bundleBuyers[b.id] ?? b.soldTo;
+                          const buyerId = b.soldToId ?? b.soldTo?.id;
                           if (!buyerId) return null;
-                          const buyer = auction.participants.find(p => p.client.id === buyerId);
+                          const buyer = (auction.participants ?? []).find(p => p.clientId ?? p.client?.id === buyerId);
+                          console.log(b, auction.participants)
                           if (!buyer || buyer.paid === null || buyer.paid === undefined) return null;
-                          return PaymentStatusChip({ paid: buyer.paid });
+                          return PaymentStatusChip({ bought: true, paid: buyer.paid });
                         })()}
                       </TableCell>
                       <TableCell>
@@ -541,7 +545,7 @@ const AuctionDetail = () => {
                   participantForm={participantForm}
                   handleFormChange={handleFormChange}
                   selectedParticipant={selectedParticipant}
-                  availableParticipants={clients.filter(c => !auction.participants.some(p => p.client.id === c.id))}
+                  availableParticipants={clients.filter(c => !(auction.participants ?? []).some(p => p.client?.id === c.id))}
                   handleParticipantSelect={handleParticipantSelect}
                   auctionParticipants={auction.participants}
                   onEnter={handleSubmitParticipant}
@@ -586,30 +590,30 @@ const AuctionDetail = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {auction.participants
-                .filter(p => !filterNoBuys || auction.bundles.some(s => s.soldTo.id === p.client.id))
+              {(auction.participants ?? [])
+                .filter(p => !filterNoBuys || (auction.bundles ?? []).some(s => s.soldTo?.id === p.client?.id))
                 .map((p) => (
                   <TableRow
-                    key={p.client.id}
+                    key={p.client?.id}
                     hover
                     sx={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/auction/${auction.id}/participants/${p.client.id}`)}
+                    onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}
                   >
                     <TableCell>{p.localNumber || '-'}</TableCell>
-                    <TableCell>{p.client.name}</TableCell>
-                    <TableCell>{p.client.email || '-'}</TableCell>
-                    <TableCell>{p.client.phone || '-'}</TableCell>
+                    <TableCell>{p.client?.name}</TableCell>
+                    <TableCell>{p.client?.email || '-'}</TableCell>
+                    <TableCell>{p.client?.phone || '-'}</TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      {p.paid === null || p.paid === undefined ? null : PaymentStatusChip({ paid: p.paid })}
+                      {p.paid === null || p.paid === undefined ? PaymentStatusChip({ bought: false, paid: 0 }) : PaymentStatusChip({ bought: true, paid: p.paid })}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Button size="small" onClick={() => navigate(`/auction/${auction.id}/participants/${p.client.id}`)}>Voir</Button>
+                      <Button size="small" onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}>Voir</Button>
                       <IconButton
                         size="small"
                         color="error"
                         onClick={async () => {
                           if (window.confirm('Retirer ce participant de cette vente ?')) {
-                            await deleteParticipant(auction.id, p.client.id);
+                            await deleteParticipant(auction.id, p.client!.id);
                           }
                         }}
                         sx={{ ml: 1 }}

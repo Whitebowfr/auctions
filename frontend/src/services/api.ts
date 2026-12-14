@@ -1,11 +1,11 @@
 import { Enchere, Client, Lot, Participation } from "../../../types.ts";
-import { getRootUrl } from "../utils/utils.tsx";
+import { getRootUrl } from "../utils/utils.ts";
 const API_BASE_URL = getRootUrl() + "/api";
 
 class ApiService {
-  async request(endpoint: string, options = {}) {
+  async request(endpoint: string, options: { method?: string; body?: any } = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
-    const config = {
+    const config: { headers: Record<string, string>; body: any; method?: string } = {
       headers: {
         'Content-Type': 'application/json',
       },
@@ -61,8 +61,8 @@ class ApiService {
     return this.request(`/clients/${id}`);
   }
 
-  // Auction endpoints - fix these to match your server
-  async getAuctionsList(): Promise<Enchere[]> { // lightweight list (id, name, date, address)
+  // Auction endpoints
+  async getAuctionsList(): Promise<Enchere[]> { // lightweight list: no lots/participants parsed server-side
     return this.request('/encheres');
   }
 
@@ -136,7 +136,7 @@ class ApiService {
   }
 
   async addParticipant(auctionId: number, clientId: number, localNumber: number | null = null, notes: string = '', participationId: number | null = null) {
-    const body = { clientId, localNumber, notes, participationId: null };
+    const body = { clientId, localNumber, notes, participationId: null as number | null };
     if (participationId !== null && participationId !== undefined) body.participationId = participationId;
     return this.request(`/encheres/${auctionId}/participants`, {
       method: 'POST',

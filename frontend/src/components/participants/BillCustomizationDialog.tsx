@@ -23,42 +23,51 @@ import React, { useState } from 'react';
 import styles from '../ModernDialog.module.css';
 import PaymentSelector from '../PaymentSelector.tsx';
 
+type BillCustomizationDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  onGenerate: (customizations: Record<string, any>) => void;
+  // Loose shape: callers pass a Participation (client nested under `client`).
+  participant?: { id?: number; client?: { name?: string; email?: string; address?: string; phone?: string } } | null;
+  auction?: { name?: string; sales?: any[]; bundles?: any[] } | null;
+};
+
 const BillCustomizationDialog = ({
   open,
   onClose,
   onGenerate,
   participant,
   auction
-}) => {
+}: BillCustomizationDialogProps) => {
   const [customizations, setCustomizations] = useState({
-    title: `Facture - ${participant?.name || 'Client'}`,
+    title: `Facture - ${participant?.client?.name || 'Client'}`,
     includeNotes: false,
     paid: 0,
     footer: `${auction?.name || 'Vente aux enchères'} - Le ${new Date().toLocaleDateString("fr-FR")}`,
-    name: `${participant?.name}`,
-    email: participant?.email || '',
-    address: participant?.address || '',
-    phone: participant?.phone || '',
+    name: participant?.client?.name || '',
+    email: participant?.client?.email || '',
+    address: participant?.client?.address || '',
+    phone: participant?.client?.phone || '',
     fraisEnSus: 0,
   });
 
-  const [purchases, setPurchases] = useState([]);
-  const [selected, setSelected] = useState({});
+  const [purchases, setPurchases] = useState<any[]>([]);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
 
   // Initialize purchases and selection when dialog opens / participant or auction changes
   React.useEffect(() => {
     if (!open || !participant || !auction) return;
-    const participantSales = (auction.sales || []).filter(sale => sale.participantId === participant.id);
+    const participantSales = (auction.sales || []).filter((sale: any) => sale.participantId === participant.id);
     // Map to include bundle details if available
-    const detailed = participantSales.map(sale => ({ ...sale, bundle: (auction.bundles || []).find(b => b.bundleId === sale.bundleId) }));
+    const detailed = participantSales.map((sale: any) => ({ ...sale, bundle: (auction.bundles || []).find((b: any) => b.id === sale.bundleId) }));
     setPurchases(detailed);
     // default select all
-    const sel = {};
-    detailed.forEach(s => { sel[s.bundleId] = true; });
+    const sel: Record<string, boolean> = {};
+    detailed.forEach((s: any) => { sel[s.bundleId] = true; });
     setSelected(sel);
   }, [open, participant, auction]);
 
-  const handleChange = (field, value) => {
+  const handleChange = (field: string, value: any) => {
     console.log(field, value, customizations)
     setCustomizations({
       ...customizations,
