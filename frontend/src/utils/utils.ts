@@ -8,7 +8,7 @@ interface auctionTimeStatus {
 
 export function getAuctionTimeStatus(enchere: Enchere): auctionTimeStatus {
   if (!enchere.date) {
-    return { label: 'No Date Set', color: 'default', icon: '📅' };
+    return { label: 'Aucune date', color: 'default', icon: '📅' };
   }
 
   const auctionDate = new Date(enchere.date);
