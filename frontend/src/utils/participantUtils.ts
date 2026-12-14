@@ -1,8 +1,8 @@
 // Participant management utility functions
 
 import { Client } from "../../../types";
-import { formatAsPhoneNumber } from "./formatters";
-import { getRootUrl } from "./utils";
+import { formatAsPhoneNumber } from "./formatters.ts";
+import { getRootUrl } from "./utils.ts";
 
 /** A participant row produced by the bulk import form (client fields only). */
 export type BulkImportedParticipant = {
