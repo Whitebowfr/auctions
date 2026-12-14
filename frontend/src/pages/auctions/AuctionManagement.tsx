@@ -1,4 +1,6 @@
 import DeleteIcon from '@mui/icons-material/Delete';
+import EventIcon from '@mui/icons-material/Event';
+import PlaceIcon from '@mui/icons-material/Place';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import {
   Box,
@@ -40,12 +42,10 @@ const AuctionManagement = () => {
     name: string;
     date: Date | null;
     location: string;
-    description: string;
   }>({
     name: '',
     date: new Date(),
-    location: '',
-    description: ''
+    location: ''
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -94,7 +94,7 @@ const AuctionManagement = () => {
     try {
       setSubmitting(true);
       await addEnchere({ ...formData, date: formData.date!.toISOString() });
-      setFormData({ name: '', date: new Date(), location: '', description: '' });
+      setFormData({ name: '', date: new Date(), location: '' });
       setOpen(false);
     } catch (error) {
       console.error('Failed to create enchere:', error);
@@ -136,6 +136,16 @@ const AuctionManagement = () => {
       </Box>
 
       <Box className={styles.auctionGrid}>
+        {encheres.length === 0 && (
+          <Box className={styles.emptyState}>
+            <Typography variant="h6" gutterBottom>
+              Aucune vente pour le moment
+            </Typography>
+            <Typography variant="body2">
+              Cliquez sur « Créer une nouvelle vente aux enchères » pour commencer.
+            </Typography>
+          </Box>
+        )}
         {encheres.map((enchere) => {
           const timeStatus = getAuctionTimeStatus(enchere);
           return (
@@ -146,10 +156,10 @@ const AuctionManagement = () => {
                 </Typography>
 
                 <Typography variant="body2" sx={{ color: '#64748b', mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  📅 {formatDate(enchere.date)}
+                  <EventIcon fontSize="small" /> {formatDate(enchere.date)}
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#64748b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  📍 {enchere.address}
+                  <PlaceIcon fontSize="small" /> {enchere.address}
                 </Typography>
 
                 <Box className={cardStyles.chipContainer}>
