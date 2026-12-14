@@ -15,6 +15,7 @@ import {
   DialogTitle,
   Grid,
   IconButton,
+  Skeleton,
   TextField,
   Typography
 } from '@mui/material';
@@ -25,7 +26,8 @@ import { useState, type MouseEvent } from 'react';
 import { Enchere } from '../../../../types.ts';
 import { useNavigate } from 'react-router-dom';
 import ErrorAlert from '../../components/common/ErrorAlert.tsx';
-import Loading from '../../components/common/Loading.tsx';
+import EmptyState from '../../components/common/EmptyState.tsx';
+import PageHeader from '../../components/common/PageHeader.tsx';
 import cardStyles from '../../components/ModernCard.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
@@ -107,9 +109,7 @@ const AuctionManagement = () => {
     navigate(`/auction/${enchere.id}`);
   };
 
-  if (loading && encheres.length === 0) {
-    return <Loading message="Chargement des enchères..." />;
-  }
+  const isLoadingList = loading && encheres.length === 0;
 
   return (
     <Box className={styles.container}>
@@ -121,35 +121,43 @@ const AuctionManagement = () => {
         />
       )}
 
-      <Box className={styles.header}>
-        <Typography variant="h4" className={styles.title}>
-          Gestion des ventes aux enchères
-        </Typography>
-        <Button
-          variant="contained"
-          onClick={() => setOpen(true)}
-          className={styles.createButton}
-          disabled={loading}
-        >
-          Créer une nouvelle vente aux enchères
-        </Button>
-      </Box>
+      <PageHeader
+        title="Gestion des ventes aux enchères"
+        actions={
+          <Button
+            variant="contained"
+            onClick={() => setOpen(true)}
+            className={styles.createButton}
+            disabled={loading}
+          >
+            Créer une nouvelle vente aux enchères
+          </Button>
+        }
+      />
 
       <Box className={styles.auctionGrid}>
-        {encheres.length === 0 && (
-          <Box className={styles.emptyState}>
-            <Typography variant="h6" gutterBottom>
-              Aucune vente pour le moment
-            </Typography>
-            <Typography variant="body2">
-              Cliquez sur « Créer une nouvelle vente aux enchères » pour commencer.
-            </Typography>
-          </Box>
+        {isLoadingList &&
+          [0, 1, 2].map((i) => (
+            <Skeleton key={i} variant="rectangular" height={230} animation="wave" sx={{ borderRadius: '12px' }} />
+          ))}
+        {!isLoadingList && encheres.length === 0 && (
+          <EmptyState
+            title="Aucune vente pour le moment"
+            description="Cliquez sur « Créer une nouvelle vente aux enchères » pour commencer."
+            sx={{ gridColumn: '1 / -1' }}
+          />
         )}
         {encheres.map((enchere) => {
           const timeStatus = getAuctionTimeStatus(enchere);
           return (
-            <Card key={enchere.id} className={cardStyles.modernCard}>
+            <Card
+              key={enchere.id}
+              className={cardStyles.modernCard}
+              sx={{
+                borderTop: 4,
+                borderColor: timeStatus.color === 'default' ? '#e2e8f0' : `${timeStatus.color}.main`,
+              }}
+            >
               <CardContent className={cardStyles.cardContent}>
                 <Typography variant="h6" className={cardStyles.cardTitle}>
                   {enchere.name}

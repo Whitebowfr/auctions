@@ -1,5 +1,4 @@
 import {
-  ArrowBack,
   Email,
   Home,
   Inventory2,
@@ -18,8 +17,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import BillCustomizationDialog from '../../components/participants/BillCustomizationDialog.tsx';
+import EmptyState from '../../components/common/EmptyState.tsx';
+import PageHeader from '../../components/common/PageHeader.tsx';
+import StatCard from '../../components/common/StatCard.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { formatCurrency } from '../../utils/formatters.ts';
 import { setParticipationPaymentStatus } from '../../utils/paymentStatus.ts';
@@ -28,7 +30,6 @@ import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
   const { auctionId, participantId } = useParams();
-  const navigate = useNavigate();
   const { encheres, loadEncheres } = useAuction();
 
   const auction = encheres.find(a => a.id === parseInt(auctionId!));
@@ -116,13 +117,10 @@ const ParticipantDetail = () => {
 
   return (
     <Box className={styles.container}>
-      <Button
-        onClick={() => navigate(`/auction/${auction.id}?tab=participants`)}
-        className={styles.backButton}
-        startIcon={<ArrowBack />}
-      >
-        Retourner à la liste des participants
-      </Button>
+      <PageHeader
+        backTo={`/auction/${auction.id}?tab=participants`}
+        backLabel="Retourner à la liste des participants"
+      />
 
       <Box className={styles.header}>
         <Paper className={styles.participantInfo}>
@@ -161,27 +159,8 @@ const ParticipantDetail = () => {
 
       {/* Summary Statistics */}
       <Box className={styles.summaryGrid} sx={{ mt: 2 }}>
-        <Card className={styles.summaryCard}>
-          <CardContent className={styles.summaryCardContent}>
-            <Typography variant="h3" className={styles.summaryNumber} color="primary">
-              {totalItems}
-            </Typography>
-            <Typography className={styles.summaryLabel}>
-              Nombre de lots achetés
-            </Typography>
-          </CardContent>
-        </Card>
-
-        <Card className={styles.summaryCard}>
-          <CardContent className={styles.summaryCardContent}>
-            <Typography variant="h3" className={styles.summaryNumber} color="success.main">
-              {formatCurrency(totalSpent)}
-            </Typography>
-            <Typography className={styles.summaryLabel}>
-              Total Adjudications
-            </Typography>
-          </CardContent>
-        </Card>
+        <StatCard raised value={totalItems} label="Nombre de lots achetés" valueColor="primary.main" />
+        <StatCard raised value={formatCurrency(totalSpent)} label="Total Adjudications" valueColor="success.main" />
       </Box>
 
       {/* Action Buttons */}
@@ -235,15 +214,11 @@ const ParticipantDetail = () => {
       </Box>
 
       {purchaseDetails.length === 0 ? (
-        <Paper className={styles.noPurchases}>
-          <Inventory2 sx={{ fontSize: 64, color: '#cbd5e1', mb: 2 }} />
-          <Typography variant="h6" sx={{ mb: 1, color: '#64748b' }}>
-            Pas encore d'achats
-          </Typography>
-          <Typography color="text.secondary">
-            Ce participant n'a pas encore acheté d'article sur cette vente.
-          </Typography>
-        </Paper>
+        <EmptyState
+          icon={<Inventory2 />}
+          title="Pas encore d'achats"
+          description="Ce participant n'a pas encore acheté d'article sur cette vente."
+        />
       ) : (
         <>
           <Box className={styles.purchaseGrid}>

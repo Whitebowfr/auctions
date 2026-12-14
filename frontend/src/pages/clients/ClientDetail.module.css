@@ -2,37 +2,7 @@
   padding: 24px 0;
   max-width: 1280px;
   margin: 0 auto;
-}
-
-.backButton {
-  margin-bottom: 24px !important;
-  color: #64748b !important;
-  text-transform: none !important;
-  font-weight: 500 !important;
-}
-
-.header {
-  margin-bottom: 32px;
-}
-
-.clientHeader {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.clientAvatar {
-  width: 80px !important;
-  height: 80px !important;
-  font-size: 2.5rem !important;
-  background-color: #3b82f6 !important;
-  color: white !important;
-}
-
-.clientName {
-  font-weight: 700 !important;
-  color: #0f172a;
-  margin-bottom: 4px !important;
+  animation: fadeInUp 0.6s ease-out;
 }
 
 .infoCard {
@@ -59,26 +29,6 @@
   flex-direction: column;
   gap: 12px;
   margin-top: 16px;
-}
-
-.statItem {
-  background-color: #f8fafc;
-  padding: 12px 16px;
-  border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.statValue {
-  font-weight: 700 !important;
-  color: #0f172a;
-  margin-bottom: 4px !important;
-}
-
-.statLabel {
-  color: #64748b;
-  font-weight: 500;
 }
 
 .notes {
@@ -132,27 +82,10 @@
 .finalPrice {
   font-weight: 600 !important;
   color: #047857;
-}
-
-@media (max-width: 960px) {
-  .clientHeader {
-    flex-direction: column;
-    align-items: flex-start;
-    text-align: center;
-    margin-bottom: 24px;
-  }
-  
-  .clientAvatar {
-    margin: 0 auto 16px;
-  }
-  
-  .statsGrid {
-    flex-direction: column;
-  }
+  font-variant-numeric: tabular-nums;
 }
 
 .editButton {
-  margin-left: auto !important;
   color: #3b82f6 !important;
   border-color: #3b82f6 !important;
   text-transform: none !important;
@@ -162,12 +95,4 @@
 
 .editButton:hover {
   background-color: rgba(59, 130, 246, 0.04) !important;
-}
-
-/* Update the clientHeader class to include space for the edit button */
-.clientHeader {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
 }

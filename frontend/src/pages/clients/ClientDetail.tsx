@@ -17,7 +17,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Avatar,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -36,6 +35,9 @@ import {
 } from '@mui/icons-material';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import Loading from '../../components/common/Loading.tsx';
+import EmptyState from '../../components/common/EmptyState.tsx';
+import PageHeader from '../../components/common/PageHeader.tsx';
+import StatCard from '../../components/common/StatCard.tsx';
 import tableStyles from '../../components/ModernTable.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import styles from './ClientDetail.module.css';
@@ -145,24 +147,12 @@ const ClientDetail = () => {
 
   return (
     <Box className={styles.container}>
-      <Button
-        startIcon={<ArrowBack />}
-        onClick={() => navigate('/clients')}
-        className={styles.backButton}
-      >
-        Retour au répertoire
-      </Button>
-
-      <Box className={styles.header}>
-        <Box className={styles.clientHeader}>
-          <Avatar className={styles.clientAvatar}>
-            {client.name.charAt(0).toUpperCase()}
-          </Avatar>
-          <Box>
-            <Typography variant="h3" className={styles.clientName}>
-              {client.name}
-            </Typography>
-          </Box>
+      <PageHeader
+        backTo="/clients"
+        backLabel="Retour au répertoire"
+        title={client.name}
+        avatar
+        actions={
           <Button
             startIcon={<Edit />}
             variant="outlined"
@@ -171,8 +161,8 @@ const ClientDetail = () => {
           >
             Modifier
           </Button>
-        </Box>
-      </Box>
+        }
+      />
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 4, lg: 3 }}>
@@ -215,32 +205,9 @@ const ClientDetail = () => {
               </Typography>
 
               <Box className={styles.statsGrid}>
-                <Box className={styles.statItem}>
-                  <Typography variant="h4" className={styles.statValue}>
-                    {participatedencheres.length}
-                  </Typography>
-                  <Typography variant="body2" className={styles.statLabel}>
-                    Ventes participées
-                  </Typography>
-                </Box>
-
-                <Box className={styles.statItem}>
-                  <Typography variant="h4" className={styles.statValue}>
-                    {totalPurchases}
-                  </Typography>
-                  <Typography variant="body2" className={styles.statLabel}>
-                    Lots adjugés
-                  </Typography>
-                </Box>
-
-                <Box className={styles.statItem}>
-                  <Typography variant="h4" className={styles.statValue}>
-                    {formatCurrency(totalSpent)}
-                  </Typography>
-                  <Typography variant="body2" className={styles.statLabel}>
-                    Total adjudications
-                  </Typography>
-                </Box>
+                <StatCard value={participatedencheres.length} label="Ventes participées" />
+                <StatCard value={totalPurchases} label="Lots adjugés" />
+                <StatCard value={formatCurrency(totalSpent)} label="Total adjudications" />
               </Box>
 
               {client.notes && (
@@ -339,10 +306,8 @@ const ClientDetail = () => {
                         })
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} align="center" sx={{ py: 3 }}>
-                            <Typography variant="body1" color="textSecondary">
-                              Ce client n'a participé à aucune vente
-                            </Typography>
+                          <TableCell colSpan={5}>
+                            <EmptyState compact title="Ce client n'a participé à aucune vente" />
                           </TableCell>
                         </TableRow>
                       )}
@@ -358,8 +323,8 @@ const ClientDetail = () => {
                       <TableRow>
                         <TableCell className={tableStyles.tableHeaderCell}>Vente</TableCell>
                         <TableCell className={tableStyles.tableHeaderCell}>Lot</TableCell>
-                        <TableCell className={tableStyles.tableHeaderCell}>Prix de départ</TableCell>
-                        <TableCell className={tableStyles.tableHeaderCell}>Prix final</TableCell>
+                        <TableCell className={tableStyles.tableHeaderCell} align="right">Prix de départ</TableCell>
+                        <TableCell className={tableStyles.tableHeaderCell} align="right">Prix final</TableCell>
                         <TableCell className={tableStyles.tableHeaderCell}>Date</TableCell>
                       </TableRow>
                     </TableHead>
@@ -379,10 +344,10 @@ const ClientDetail = () => {
                             <TableCell className={tableStyles.tableCell}>
                               <Typography variant="body2">{purchase.name || purchase.id}</Typography>
                             </TableCell>
-                            <TableCell className={tableStyles.tableCell}>
+                            <TableCell className={tableStyles.tableCell} align="right">
                               {formatCurrency(purchase.startingPrice)}
                             </TableCell>
-                            <TableCell className={tableStyles.tableCell}>
+                            <TableCell className={tableStyles.tableCell} align="right">
                               <Typography className={styles.finalPrice}>
                                 {formatCurrency(purchase.finalPrice)}
                               </Typography>
@@ -394,10 +359,8 @@ const ClientDetail = () => {
                         ))
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={5} align="center" sx={{ py: 3 }}>
-                            <Typography variant="body1" color="textSecondary">
-                              Ce client n'a effectué aucun achat
-                            </Typography>
+                          <TableCell colSpan={5}>
+                            <EmptyState compact title="Ce client n'a effectué aucun achat" />
                           </TableCell>
                         </TableRow>
                       )}

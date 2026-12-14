@@ -25,10 +25,12 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import Skeleton from '@mui/material/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../../types.ts';
-import Loading from '../../components/common/Loading.tsx';
+import EmptyState from '../../components/common/EmptyState.tsx';
+import PageHeader from '../../components/common/PageHeader.tsx';
 import ParticipantForm from '../../components/participants/ParticipantForm.tsx';
 import PaymentStatusChip from '../../components/PaymentStatusChip.tsx';
 import dialogStyles from '../../components/ModernDialog.module.css';
@@ -107,7 +109,13 @@ const AuctionDetail = () => {
   }, [auction]);
 
   if (!auction) {
-    return <Loading message="Chargement de la vente..." />;
+    return (
+      <Box className={styles.container}>
+        <Skeleton width={320} height={44} sx={{ mb: 2 }} />
+        <Skeleton variant="rectangular" height={48} sx={{ borderRadius: '12px', mb: 3 }} />
+        <Skeleton variant="rectangular" height={320} sx={{ borderRadius: '12px' }} />
+      </Box>
+    );
   }
 
   const visibleParticipants = (auction.participants ?? [])
@@ -328,11 +336,7 @@ const AuctionDetail = () => {
           <CircularProgress aria-label="chargement..." />
         </Box>
       )}
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Button onClick={() => navigate('/')} className={styles.backButton}>← Retour aux ventes</Button>
-        <Typography variant="h4" className={styles.title}>{auction.name}</Typography>
-        <Box />
-      </Box>
+      <PageHeader backTo="/" backLabel="Retour aux ventes" title={auction.name} />
 
       <Paper className={styles.tabsContainer} sx={{ p: 1 }}>
         <Tabs value={tabIndex} onChange={handleTabChange}>
@@ -349,7 +353,7 @@ const AuctionDetail = () => {
                 <TableCell className={tableStyles.tableHeaderCell}>N. lot</TableCell>
                 <TableCell className={tableStyles.tableHeaderCell}>Descriptif</TableCell>
                 <TableCell className={tableStyles.tableHeaderCell}>Prix d'adjudication</TableCell>
-                <TableCell className={tableStyles.tableHeaderCell}>Total avec frais</TableCell>
+                <TableCell className={tableStyles.tableHeaderCell} align="right">Total avec frais</TableCell>
                 <TableCell className={tableStyles.tableHeaderCell}>Acheteur</TableCell>
                 <TableCell className={tableStyles.tableHeaderCell}>Actions</TableCell>
               </TableRow>
@@ -398,7 +402,7 @@ const AuctionDetail = () => {
                           onBlur={() => handlePriceBlur(b.id)}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell align="right" className={tableStyles.numericCell}>
                         {(() => {
                           const priceNum = b.finalPrice ?? b.startingPrice;
                           if (!priceNum || Number.isNaN(priceNum)) return '';
@@ -630,8 +634,11 @@ const AuctionDetail = () => {
                 ))}
                 {visibleParticipants.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className={styles.emptyRow}>
-                      {filterNoBuys ? 'Aucun acheteur pour le moment' : 'Aucun participant pour le moment'}
+                    <TableCell colSpan={6}>
+                      <EmptyState
+                        compact
+                        title={filterNoBuys ? 'Aucun acheteur pour le moment' : 'Aucun participant pour le moment'}
+                      />
                     </TableCell>
                   </TableRow>
                 )}

@@ -20,12 +20,16 @@ import {
   Dialog,
   DialogTitle,
   DialogContent,
-  DialogActions
+  DialogActions,
+  Skeleton
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { Search, Email, Phone, Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import BulkImportForm from '../../components/participants/BulkImportForm.tsx';
+import EmptyState from '../../components/common/EmptyState.tsx';
+import PageHeader from '../../components/common/PageHeader.tsx';
+import StatCard from '../../components/common/StatCard.tsx';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import styles from './ClientsDirectory.module.css';
@@ -35,7 +39,7 @@ import { Client } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
   const navigate = useNavigate();
-  const { clients: globalParticipants, encheres, addOrUpdateClient, deleteClient, loadEncheres } = useAuction();
+  const { clients: globalParticipants, encheres, addOrUpdateClient, deleteClient, loadEncheres, loading } = useAuction();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
@@ -145,46 +149,46 @@ const ClientsDirectory = () => {
 
   return (
     <Box className={styles.container}>
-      <Box className={styles.header}>
-        <Typography variant="h4" className={styles.title}>
-          Répertoire des acheteurs
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          <TextField
-            placeholder="Rechercher un acheteur..."
-            variant="outlined"
-            className={styles.searchField}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search />
-                  </InputAdornment>
-                )
-              }
-            }}
-          />
-          <Button
-            variant="outlined"
-            color="primary"
-            size="small"
-            onClick={() => setImportDialogOpen(true)}
-          >
-            Import CSV
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            size="small"
-            startIcon={<AddIcon />}
-            onClick={() => setAddDialogOpen(true)}
-          >
-            Nouvel acheteur
-          </Button>
-        </Box>
-      </Box>
+      <PageHeader
+        title="Répertoire des acheteurs"
+        actions={
+          <>
+            <TextField
+              placeholder="Rechercher un acheteur..."
+              variant="outlined"
+              className={styles.searchField}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search />
+                    </InputAdornment>
+                  )
+                }
+              }}
+            />
+            <Button
+              variant="outlined"
+              color="primary"
+              size="small"
+              onClick={() => setImportDialogOpen(true)}
+            >
+              Import CSV
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              startIcon={<AddIcon />}
+              onClick={() => setAddDialogOpen(true)}
+            >
+              Nouvel acheteur
+            </Button>
+          </>
+        }
+      />
 
       <Card className={styles.statsCard}>
         <CardContent>
@@ -192,22 +196,15 @@ const ClientsDirectory = () => {
             Vue d'ensemble des acheteurs
           </Typography>
           <Box className={styles.statsContainer}>
-            <Box className={styles.statItem}>
-              <Typography variant="h4">{globalParticipants.length}</Typography>
-              <Typography variant="body2">Acheteurs au total</Typography>
-            </Box>
-            <Box className={styles.statItem}>
-              <Typography variant="h4">
-                {encheres.reduce((sum, auction) => sum + (auction.participants ?? []).length, 0)}
-              </Typography>
-              <Typography variant="body2">Participations</Typography>
-            </Box>
-            <Box className={styles.statItem}>
-              <Typography variant="h4">
-                {encheres.reduce((sum, auction) => sum + (auction.bundles ?? []).filter(x => x.soldTo != null).length, 0)}
-              </Typography>
-              <Typography variant="body2">Lots adjugés</Typography>
-            </Box>
+            <StatCard value={globalParticipants.length} label="Acheteurs au total" />
+            <StatCard
+              value={encheres.reduce((sum, auction) => sum + (auction.participants ?? []).length, 0)}
+              label="Participations"
+            />
+            <StatCard
+              value={encheres.reduce((sum, auction) => sum + (auction.bundles ?? []).filter(x => x.soldTo != null).length, 0)}
+              label="Lots adjugés"
+            />
           </Box>
         </CardContent>
       </Card>
@@ -220,7 +217,7 @@ const ClientsDirectory = () => {
               <TableCell className={tableStyles.tableHeaderCell}>Contact</TableCell>
               <TableCell className={tableStyles.tableHeaderCell}>Participations</TableCell>
               <TableCell className={tableStyles.tableHeaderCell}>Lots adjugés</TableCell>
-              <TableCell className={tableStyles.tableHeaderCell}>Total adjudications</TableCell>
+              <TableCell className={tableStyles.tableHeaderCell} align="right">Total adjudications</TableCell>
               <TableCell className={tableStyles.tableHeaderCell}>Actions</TableCell>
             </TableRow>
           </TableHead>
@@ -281,7 +278,7 @@ const ClientsDirectory = () => {
                   />
                 </TableCell>
 
-                <TableCell className={tableStyles.tableCell}>
+                <TableCell className={tableStyles.tableCell} align="right">
                   <Typography variant="body2" className={styles.moneyText}>
                     {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
                       .format(client.totalSpent)}
@@ -312,12 +309,22 @@ const ClientsDirectory = () => {
               </TableRow>
             ))}
 
+            {loading && globalParticipants.length === 0 &&
+              [0, 1, 2, 3, 4].map((i) => (
+                <TableRow key={i}>
+                  <TableCell colSpan={6}>
+                    <Skeleton animation="wave" />
+                  </TableCell>
+                </TableRow>
+              ))}
+
             {paginatedClients.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} align="center" sx={{ py: 3 }}>
-                  <Typography variant="body1" color="textSecondary">
-                    {searchTerm ? "Aucun client correspondant à votre recherche" : "Aucun client trouvé"}
-                  </Typography>
+                <TableCell colSpan={6}>
+                  <EmptyState
+                    compact
+                    title={searchTerm ? "Aucun client correspondant à votre recherche" : "Aucun client trouvé"}
+                  />
                 </TableCell>
               </TableRow>
             )}
