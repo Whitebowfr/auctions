@@ -38,7 +38,7 @@ import { useAuction } from '../../context/AuctionContext.tsx';
 import tableStyles from '../../components/ModernTable.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import styles from './ClientDetail.module.css';
-import { formatCurrency, formatAsPhoneNumber, validatePhoneNumber, formatDate } from '../../utils/formatters.tsx';
+import { formatCurrency, formatAsPhoneNumber, validatePhoneNumber, formatDate } from '../../utils/formatters.ts';
 
 const ClientDetail = () => {
   const { id } = useParams();
@@ -54,7 +54,7 @@ const ClientDetail = () => {
     notes: ''
   });
 
-  const client = globalParticipants.find(c => c.id === parseInt(id));
+  const client = globalParticipants.find(c => c.id === parseInt(id!));
 
   if (!client) {
     return (
@@ -75,19 +75,19 @@ const ClientDetail = () => {
 
   // Find all encheres where this client participated
   const participatedencheres = encheres.filter(auction =>
-    auction.participants.some(p => p.client.email.toLowerCase() === client.email.toLowerCase())
+    (auction.participants ?? []).some(p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase())
   );
 
   // Find all purchases made by this client across all encheres
   const clientPurchases = encheres.flatMap(auction => {
-    const participant = auction.participants.find(
-      p => p.client.email.toLowerCase() === client.email.toLowerCase()
+    const participant = (auction.participants ?? []).find(
+      p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase()
     );
 
     if (!participant) return [];
 
-    return auction.bundles
-      .filter(lot => lot.soldTo.id === participant.client.id)
+    return (auction.bundles ?? [])
+      .filter(lot => lot.soldTo?.id === participant.client?.id)
   });
 
   // Calculate client statistics
@@ -192,7 +192,7 @@ const ClientDetail = () => {
                     ? client.address.split('\n').map((line, idx) => (
                       <React.Fragment key={idx}>
                         {line}
-                        {idx < client.address.split('\n').length - 1 && <br />}
+                        {idx < client.address!.split('\n').length - 1 && <br />}
                       </React.Fragment>
                     ))
                     : "Pas d'adresse renseignée"}
@@ -284,12 +284,12 @@ const ClientDetail = () => {
                     <TableBody>
                       {participatedencheres.length > 0 ? (
                         participatedencheres.map(auction => {
-                          const participant = auction.participants.find(
-                            p => p.client.email.toLowerCase() === client.email.toLowerCase()
+                          const participant = (auction.participants ?? []).find(
+                            p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase()
                           );
 
-                          const auctionPurchases = auction.bundles.filter(
-                            sale => sale.soldTo.id === participant.client.id
+                          const auctionPurchases = (auction.bundles ?? []).filter(
+                            sale => sale.soldTo?.id === participant?.client?.id
                           );
 
                           return (
@@ -302,7 +302,7 @@ const ClientDetail = () => {
                               </TableCell>
                               <TableCell className={tableStyles.tableCell}>
                                 <Chip
-                                  label={`#${participant.localNumber}`}
+                                  label={`#${participant?.localNumber}`}
                                   size="small"
                                   className={styles.bidderChip}
                                 />
@@ -364,7 +364,7 @@ const ClientDetail = () => {
                                 sx={{ cursor: 'pointer', color: '#3b82f6' }}
                                 onClick={() => handleViewAuction(purchase.enchereId)}
                               >
-                                {encheres.find(val => val.id === purchase.enchereId).name}
+                                {encheres.find(val => val.id === purchase.enchereId)?.name}
                               </Typography>
                             </TableCell>
                             <TableCell className={tableStyles.tableCell}>
@@ -379,7 +379,7 @@ const ClientDetail = () => {
                               </Typography>
                             </TableCell>
                             <TableCell className={tableStyles.tableCell}>
-                              {formatDate(encheres.find(val => val.id === purchase.enchereId).date)}
+                              {formatDate(encheres.find(val => val.id === purchase.enchereId)?.date)}
                             </TableCell>
                           </TableRow>
                         ))

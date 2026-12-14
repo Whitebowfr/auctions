@@ -20,8 +20,9 @@
     "declaration": true,
     "declarationMap": true,
 
-    // Stricter Typechecking Options
-    "noImplicitAny": false,
+    // Stricter Typechecking Options — full strict mode, enabled incrementally
+    // (baseline cleanup → easy flags → noImplicitAny → strictNullChecks → strict).
+    "strict": true,
     // Style Options
     // "noImplicitReturns": true,
     // "noImplicitOverride": true,
@@ -31,7 +32,6 @@
     // "noPropertyAccessFromIndexSignature": true,
 
     // Recommended Options
-    "strict": false,
     "jsx": "react-jsx",
     "verbatimModuleSyntax": false,
     "allowImportingTsExtensions": true,

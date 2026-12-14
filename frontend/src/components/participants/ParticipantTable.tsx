@@ -14,7 +14,22 @@ import { useNavigate } from 'react-router-dom';
 import dialogStyles from '../ModernDialog.module.css';
 import tableStyles from '../ModernTable.module.css';
 
-const ParticipantTable = ({ participants, auctionId, handleDeleteParticipant }) => {
+type ParticipantRow = {
+  id: number;
+  local_number?: string | number;
+  name?: string;
+  email?: string;
+  phone?: string;
+  created_at?: string;
+};
+
+type ParticipantTableProps = {
+  participants: ParticipantRow[];
+  auctionId: number;
+  handleDeleteParticipant: (participantId: number) => void;
+};
+
+const ParticipantTable = ({ participants, auctionId, handleDeleteParticipant }: ParticipantTableProps) => {
   const navigate = useNavigate();
 
   return (
@@ -32,7 +47,7 @@ const ParticipantTable = ({ participants, auctionId, handleDeleteParticipant }) 
         </TableHead>
         <TableBody>
           {participants.map((participant) => {
-            const isNewParticipant = Math.abs(Number(new Date(participant.created_at)) - Number(new Date())) / (1000 * 60 * 60) < 1;
+            const isNewParticipant = Math.abs(Number(new Date(participant.created_at as string)) - Number(new Date())) / (1000 * 60 * 60) < 1;
             return (
               <TableRow key={participant.id} className={tableStyles.tableRow}>
                 <TableCell className={tableStyles.tableCell}>

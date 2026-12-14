@@ -18,6 +18,29 @@ import {
 import dialogStyles from '../ModernDialog.module.css';
 import styles from './AddBundleDialog.module.css';
 
+type BundleFormData = {
+  id?: number;
+  number?: string;
+  name?: string;
+  description?: string;
+  category?: string;
+  notes?: string;
+};
+
+type AddBundleDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  formData: BundleFormData;
+  setFormData: (data: BundleFormData) => void;
+  handleSubmit: () => void;
+  handleBulkImport: () => void;
+  handleImageUpload?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  existingCategories: string[];
+  bulkText: string;
+  setBulkText: (value: string) => void;
+  isEditMode?: boolean;
+};
+
 const AddBundleDialog = ({ 
   open, 
   onClose, 
@@ -25,12 +48,11 @@ const AddBundleDialog = ({
   setFormData, 
   handleSubmit,
   handleBulkImport,
-  handleImageUpload,
   existingCategories,
   bulkText,
   setBulkText,
   isEditMode = false // Add this prop
-}) => {
+}: AddBundleDialogProps) => {
   const [tabValue, setTabValue] = useState(0);
 
   // Reset to first tab when dialog opens in edit mode
@@ -40,7 +62,7 @@ const AddBundleDialog = ({
     }
   }, [open, isEditMode]);
 
-  const handleTabChange = (event, newValue) => {
+  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setTabValue(newValue);
   };
 

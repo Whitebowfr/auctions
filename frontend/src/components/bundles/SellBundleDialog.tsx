@@ -12,6 +12,27 @@ import {
 } from '@mui/material';
 import dialogStyles from '../ModernDialog.module.css';
 
+type SellParticipant = {
+  id: number;
+  name: string;
+  local_number: number;
+};
+
+type SellFormData = {
+  participantId: number | null;
+  finalPrice: string;
+};
+
+type SellBundleDialogProps = {
+  open: boolean;
+  onClose: () => void;
+  selectedBundle: { id: number; name?: string } | null;
+  sellFormData: SellFormData;
+  setSellFormData: (data: SellFormData) => void;
+  handleSellSubmit: () => void;
+  participants: SellParticipant[];
+};
+
 const SellBundleDialog = ({
   open,
   onClose,
@@ -20,7 +41,7 @@ const SellBundleDialog = ({
   setSellFormData,
   handleSellSubmit,
   participants
-}) => {
+}: SellBundleDialogProps) => {
   return (
     <Dialog 
       open={open} 
@@ -68,7 +89,6 @@ const SellBundleDialog = ({
               fullWidth
               label="Prix de vente"
               type="number"
-              step="0.01"
               value={sellFormData.finalPrice}
               onChange={(e) => setSellFormData({
                 ...sellFormData, 
@@ -76,6 +96,7 @@ const SellBundleDialog = ({
               })}
               className={dialogStyles.modernTextField}
               slotProps={{
+                htmlInput: { step: '0.01' },
                 input: {
                   endAdornment: (<InputAdornment position='end'>€</InputAdornment>)
                 }

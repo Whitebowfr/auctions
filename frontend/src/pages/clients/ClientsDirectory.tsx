@@ -28,7 +28,7 @@ import { useAuction } from '../../context/AuctionContext.tsx';
 import BulkImportForm from '../../components/participants/BulkImportForm.tsx';
 import tableStyles from '../../components/ModernTable.module.css';
 import styles from './ClientsDirectory.module.css';
-import { formatAsPhoneNumber } from '../../utils/formatters.tsx';
+import { formatAsPhoneNumber } from '../../utils/formatters.ts';
 import { Client } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
@@ -57,13 +57,13 @@ const ClientsDirectory = () => {
   // Calculate client participation statistics
   const clientStats = filteredClients.map(client => {
     const participations = encheres.filter(auction =>
-      auction.participants.some(p => p.client.name.toLowerCase() === client.name.toLowerCase())
+      (auction.participants ?? []).some(p => (p.client?.name || '').toLowerCase() === client.name.toLowerCase())
     );
 
     const purchases = encheres.flatMap(auction =>
-      auction.bundles.filter(sale => {
-        const participant = auction.participants.find(p => p.client.id === sale.soldTo.id);
-        return participant && participant.client.name.toLowerCase() === client.name.toLowerCase();
+      (auction.bundles ?? []).filter(sale => {
+        const participant = (auction.participants ?? []).find(p => p.client?.id === sale.soldTo?.id);
+        return participant && (participant.client?.name || '').toLowerCase() === client.name.toLowerCase();
       })
     );
 
@@ -193,13 +193,13 @@ const ClientsDirectory = () => {
             </Box>
             <Box className={styles.statItem}>
               <Typography variant="h4">
-                {encheres.reduce((sum, auction) => sum + auction.participants.length, 0)}
+                {encheres.reduce((sum, auction) => sum + (auction.participants ?? []).length, 0)}
               </Typography>
               <Typography variant="body2">Participations</Typography>
             </Box>
             <Box className={styles.statItem}>
               <Typography variant="h4">
-                {encheres.reduce((sum, auction) => sum + auction.bundles.filter(x => x.soldTo != null).length, 0)}
+                {encheres.reduce((sum, auction) => sum + (auction.bundles ?? []).filter(x => x.soldTo != null).length, 0)}
               </Typography>
               <Typography variant="body2">Lots adjugés</Typography>
             </Box>

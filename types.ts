@@ -6,13 +6,13 @@ export interface Lot {
   startingPrice: number;
   finalPrice?: number;
   soldTo?: Client;
-  soldToId: number;
+  soldToId?: number;
 }
 
 export interface Enchere {
   id: number;
   name: string;
-  date: Date;
+  date: string;
   address?: string;
   bundles?: Lot[];
   participants?: Participation[];
@@ -29,6 +29,9 @@ export interface Client {
   phone?: string;
   notes?: string;
 }
+
+/** A client that may or may not exist yet (used for create/update forms). */
+export type UnfinishedClient = Omit<Client, "id"> & { id?: number };
 
 export enum PaymentStatus {
   Unpaid,

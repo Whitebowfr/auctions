@@ -12,7 +12,7 @@ const Header = () => {
     { label: 'Clients', path: '/clients'}
   ];
 
-  const isActive = (path) => {
+  const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
   };

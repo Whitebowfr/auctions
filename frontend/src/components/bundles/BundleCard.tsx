@@ -3,7 +3,27 @@ import { AttachMoney, Delete, Visibility, Edit } from '@mui/icons-material'; // 
 import cardStyles from '../ModernCard.module.css';
 import { formatCurrency } from '../../utils/formatters';
 
-const BundleCard = ({ bundle, imageUrl, isSold, onSell, onDelete, onViewSale, onEdit }) => (
+type BundleCardBundle = {
+  id: number;
+  name?: string;
+  description?: string;
+  category?: string;
+  starting_price?: number;
+  sold_to?: unknown;
+  sold_price?: number;
+};
+
+type BundleCardProps = {
+  bundle: BundleCardBundle;
+  imageUrl?: string;
+  isSold: boolean;
+  onSell: (bundle: BundleCardBundle) => void;
+  onDelete: (bundleId: number) => void;
+  onViewSale: (bundle: BundleCardBundle) => void;
+  onEdit: (bundle: BundleCardBundle) => void;
+};
+
+const BundleCard = ({ bundle, imageUrl, isSold, onSell, onDelete, onViewSale, onEdit }: BundleCardProps) => (
   <Card className={cardStyles.modernCard}>
     <CardMedia
       component="img"
@@ -63,7 +83,7 @@ const BundleCard = ({ bundle, imageUrl, isSold, onSell, onDelete, onViewSale, on
       <Typography variant="body1" className={cardStyles.priceText}>
         {formatCurrency(bundle.starting_price)}
       </Typography>
-      {isSold && bundle.sold_to && bundle.sold_price && (
+      {isSold && bundle.sold_to != null && bundle.sold_price != null && (
         <Typography variant="body2" className={cardStyles.soldPrice}>
           Vendu pour: {formatCurrency(bundle.sold_price)}
         </Typography>

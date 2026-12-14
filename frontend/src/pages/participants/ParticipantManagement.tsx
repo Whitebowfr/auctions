@@ -13,9 +13,10 @@ import {
 } from '@mui/material';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuction } from '../../context/AuctionContext';
+import { Client } from '../../../../types';
 import styles from './ParticipantManagement.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
-import { formatAsPhoneNumber } from '../../utils/formatters.tsx';
+import { formatAsPhoneNumber } from '../../utils/formatters.ts';
 
 // Import custom components
 import ParticipantForm from '../../components/participants/ParticipantForm.tsx';
@@ -27,18 +28,18 @@ import {
   getAvailableParticipants,
   processBulkImport,
   updateParticipant
-} from '../../utils/participantUtils.tsx';
+} from '../../utils/participantUtils.ts';
 
 const ParticipantManagement = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { encheres, addOrUpdateClient, addParticipant, clients, deleteParticipant } = useAuction();
 
-  const auction = encheres.find(a => a.id === parseInt(id));
+  const auction = encheres.find(a => a.id === parseInt(id!));
   const [tabValue, setTabValue] = useState(0);
   const [openDialog, setOpenDialog] = useState(false);
   const [bulkText, setBulkText] = useState('');
-  const [selectedParticipant, setSelectedParticipant] = useState(null);
+  const [selectedParticipant, setSelectedParticipant] = useState<Client | null>(null);
   const [participantForm, setParticipantForm] = useState({
     name: '',
     email: '',
@@ -49,11 +50,11 @@ const ParticipantManagement = () => {
   const [isNewParticipant, setIsNewParticipant] = useState(false);
 
   if (!auction) {
-    return <Alert severity="error">Auction not found.</Alert>;
+    return <Alert severity="error">Enchère introuvable.</Alert>;
   }
 
   // Get available participants using utility function
-  const availableParticipants = getAvailableParticipants(clients, auction.participants);
+  const availableParticipants = getAvailableParticipants(clients, auction.participants ?? []);
 
   const handleParticipantSelect = (_: any, newValue: any) => {
     if (typeof newValue === 'string') {
@@ -209,12 +210,12 @@ const ParticipantManagement = () => {
 
       <Alert severity="info" className={styles.infoAlert}>
         <Typography sx={{ fontWeight: 600 }}>
-          Nombre de participants: {auction.participants.length} |
+          Nombre de participants: {(auction.participants ?? []).length} |
           Nombre total enregistrés: {clients.length} participants
         </Typography>
       </Alert>
 
-      <ParticipantTable participants={auction.participants} auctionId={auction.id} handleDeleteParticipant={handleDeleteParticipant} />
+      <ParticipantTable participants={auction.participants ?? []} auctionId={auction.id} handleDeleteParticipant={handleDeleteParticipant} />
 
       <Dialog
         open={openDialog}

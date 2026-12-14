@@ -17,24 +17,31 @@ import {
   Typography
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import dayjs from 'dayjs';
 import { Packer } from 'docx';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import { Enchere } from '../../../../types.ts';
 import { useNavigate } from 'react-router-dom';
 import ErrorAlert from '../../components/common/ErrorAlert.tsx';
 import Loading from '../../components/common/Loading.tsx';
 import cardStyles from '../../components/ModernCard.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
-import { formatDate } from '../../utils/formatters.tsx';
-import { downloadDocx, generateClosingReport } from '../../utils/pdfUtils.tsx';
-import { getAuctionTimeStatus } from '../../utils/utils.tsx';
+import { formatDate } from '../../utils/formatters.ts';
+import { downloadDocx, generateClosingReport } from '../../utils/pdfUtils.ts';
+import { getAuctionTimeStatus } from '../../utils/utils.ts';
 import styles from './AuctionManagement.module.css';
 
 const AuctionManagement = () => {
   const navigate = useNavigate();
   const { encheres, addEnchere, deleteEnchere, loading, error, loadEncheres } = useAuction();
   const [open, setOpen] = useState(false);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    date: Date | null;
+    location: string;
+    description: string;
+  }>({
     name: '',
     date: new Date(),
     location: '',
@@ -44,7 +51,7 @@ const AuctionManagement = () => {
 
   // ── Closing report dialog state ───────────────────────────────────────────
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [reportEnchere, setReportEnchere] = useState(null);
+  const [reportEnchere, setReportEnchere] = useState<(Enchere & { sales?: any[] }) | null>(null);
   const [reportOptions, setReportOptions] = useState({
     bodyText: '',
     address: '',
@@ -53,7 +60,7 @@ const AuctionManagement = () => {
     agissantEnVertu: `D'un jugement rendu par le Tribunal de commerce d'AGEN en date du 18.09.2024, nous commetant aux fins de procéder à la vente aux enchères publiques de l'actif de la société ci-dessous.`
   });
 
-  const handleOpenReport = (e, enchere) => {
+  const handleOpenReport = (e: MouseEvent, enchere: Enchere & { sales?: any[] }) => {
     e.stopPropagation();
     setReportEnchere(enchere);
     setReportOptions(prev => ({
@@ -70,7 +77,7 @@ const AuctionManagement = () => {
     if (!reportEnchere) return;
     const sales = reportEnchere.sales || [];
     // Enrich sales with bundle info
-    const enriched = sales.map(s => ({
+    const enriched = sales.map((s: any) => ({
       ...s,
       bundle: reportEnchere.bundles?.find(b => b.id === s.bundleId) || null
     }));
@@ -86,7 +93,7 @@ const AuctionManagement = () => {
   const handleSubmit = async () => {
     try {
       setSubmitting(true);
-      await addEnchere(formData);
+      await addEnchere({ ...formData, date: formData.date!.toISOString() });
       setFormData({ name: '', date: new Date(), location: '', description: '' });
       setOpen(false);
     } catch (error) {
@@ -96,7 +103,7 @@ const AuctionManagement = () => {
     }
   };
 
-  const handleViewAuction = (enchere) => {
+  const handleViewAuction = (enchere: Enchere) => {
     navigate(`/auction/${enchere.id}`);
   };
 
@@ -139,7 +146,7 @@ const AuctionManagement = () => {
                 </Typography>
 
                 <Typography variant="body2" sx={{ color: '#64748b', mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                  📅 {formatDate(enchere.date.toString())}
+                  📅 {formatDate(enchere.date)}
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#64748b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                   📍 {enchere.address}
@@ -231,11 +238,10 @@ const AuctionManagement = () => {
             </Grid>
             <Grid sx={{ xs: 12, sm: 6 }}>
               <DatePicker
-                fullWidth
                 label="Date"
-                value={formData.date || null}
+                value={formData.date ? dayjs(formData.date) : null}
                 format='DD/MM/YYYY'
-                onChange={(newVal) => setFormData({ ...formData, date: new Date(newVal.toString()) })}
+                onChange={(newVal) => setFormData({ ...formData, date: newVal ? newVal.toDate() : null })}
                 className={dialogStyles.modernTextField}
                 disabled={submitting}
               />
