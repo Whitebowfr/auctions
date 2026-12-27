@@ -36,6 +36,18 @@ export type BillCustomizations = {
   phone?: string;
 };
 
+/** The office identity, shared by the PDF bill and the docx report: one place to edit. */
+const OFFICE = {
+  name: 'S.C.P R. GRANIER - L. DAVID',
+  role: 'Commissaires de Justice associés',
+  address: '66, rue de la République',
+  postBox: 'BP 52',
+  city: '47202 MARMANDE Cedex',
+  phone: 'Tél : 05 53 64 12 59',
+  fax: 'Fax : 05 53 64 07 15',
+  email: 'etude@huissier47.fr',
+};
+
 /** Shared autoTable look: blue header row + zebra striping. */
 const TABLE_HEAD_STYLES = { fillColor: '#2563eb', textColor: '#FFFFFF', fontStyle: 'bold' } as const;
 const TABLE_ALTERNATE_ROW_STYLES = { fillColor: '#F8FAFC' };
@@ -104,7 +116,7 @@ export const generateParticipantBill = (participant: any, purchases: any[], auct
   }
 
   doc.setFontSize(11)
-  doc.text('S.C.P R. GRANIER - L. DAVID \n Commissaires de Justice associés \n 66, rue de la République \n BP 52 \n 47202 MARMANDE Cedex \n\n Tél : 05 53 64 12 59 \n Fax : 05 53 64 07 15 \n etude@huissier47.fr \n CDC 40031 000011 43474Z 67', 45, 12, { align: "center" })
+  doc.text([OFFICE.name, OFFICE.role, OFFICE.address, OFFICE.postBox, OFFICE.city, '', OFFICE.phone, OFFICE.fax, OFFICE.email, 'CDC 40031 000011 43474Z 67'].join('\n'), 45, 12, { align: "center" })
 
 
   doc.setFontSize(11);
@@ -404,14 +416,14 @@ export const generateClosingReport = (auction: any, sales: any[], options: {
 
   // Left column: fixed office identity block (hardcoded, not from options)
   const leftColChildren = [
-    para(bold('SCP R. GRANIER - L. DAVID', 18), { spaceAfter: 60, align: AlignmentType.CENTER }),
-    para(normal('Commissaires de Justice associés', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
-    para(normal('66, rue de la République', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
-    para(normal('B.P. 52', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
-    para(normal('47202 MARMANDE Cedex', 16), { spaceAfter: 60, align: AlignmentType.CENTER }),
-    para(normal('Tél : 05 53 64 12 59', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
-    para(normal('Fax : 05 53 64 07 15', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
-    para(normal('E-mail : etude@huissier47.fr', 16), { spaceAfter: 60, align: AlignmentType.CENTER }),
+    para(bold(OFFICE.name, 18), { spaceAfter: 60, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.role, 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.address, 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.postBox, 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.city, 16), { spaceAfter: 60, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.phone, 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
+    para(normal(OFFICE.fax, 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
+    para(normal('E-mail : ' + OFFICE.email, 16), { spaceAfter: 60, align: AlignmentType.CENTER }),
     para(normal('Paiement sécurisé 24/7 sur :', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
     para(normal('www.huissier47.fr', 16), { spaceAfter: 60, align: AlignmentType.CENTER }),
     para(normal('IBAN', 16), { spaceAfter: 20, align: AlignmentType.CENTER }),
@@ -663,7 +675,7 @@ export const generateClosingReport = (auction: any, sales: any[], options: {
         footers: {
           default: new Footer({
             children: [
-              para(normal(`SCP R. GRANIER - L. DAVID | ${auction.name} | Édité le ${new Date().toLocaleDateString("fr-FR")}`, 16), {
+              para(normal(`${OFFICE.name} | ${auction.name} | Édité le ${new Date().toLocaleDateString("fr-FR")}`, 16), {
                 align: AlignmentType.CENTER,
                 spaceBefore: 0,
                 spaceAfter: 0,
