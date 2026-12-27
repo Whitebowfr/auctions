@@ -72,23 +72,6 @@ describe('db module', () => {
     assert.equal(db.getById('clients', client.id), undefined);
   });
 
-  it('removeWhere deletes every matching row in one go', () => {
-    const enchere = db.insert('encheres', { name: 'VENTE REMOVEWHERE', date: '2026-01-01' });
-    db.insert('clients', { name: 'Participante Un' });
-    db.insert('clients', { name: 'Participante Deux' });
-    db.insert('clients', { name: 'Participante Trois' });
-    const participants = db.getAll('clients').filter(c => c.name.startsWith('Participante'));
-    participants.forEach((c, i) => db.insert('participation', { enchereId: enchere.id, clientId: c.id, localNumber: i + 1 }));
-    // One unrelated row that must survive
-    db.insert('participation', { enchereId: enchere.id + 1000, clientId: 1, localNumber: 99 });
-
-    const removed = db.removeWhere('participation', p => p.enchereId === enchere.id);
-    assert.equal(removed, participants.length);
-    assert.ok(db.getAll('participation').every(p => p.enchereId !== enchere.id));
-    assert.ok(db.getAll('participation').length >= 1, 'unrelated rows survive');
-    assert.equal(db.removeWhere('participation', p => p.enchereId === enchere.id), 0, 'second pass removes nothing');
-  });
-
   it('persists data across loadData calls', () => {
     db.insert('clients', { name: 'Client Persistant' });
     const reloaded = db.loadData();

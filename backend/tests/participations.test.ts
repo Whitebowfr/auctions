@@ -93,6 +93,17 @@ describe('Participations API', () => {
     assert.equal(added.body.notes, 'VIP');
   });
 
+  it('keeps a null localNumber absent instead of storing 0', async () => {
+    const client = await post('/api/clients', { name: 'Sans Numero' });
+    const added = await post(`/api/encheres/${enchereId}/participants`, { clientId: client.body.id, localNumber: null });
+    assert.equal(added.status, 201);
+    assert.equal(added.body.localNumber, undefined);
+    // A second numberless participant must not collide with a phantom 0
+    const other = await post('/api/clients', { name: 'Sans Numero Bis' });
+    const added2 = await post(`/api/encheres/${enchereId}/participants`, { clientId: other.body.id, localNumber: null });
+    assert.equal(added2.status, 201);
+  });
+
   describe('REGRESSION: participants who purchased lots cannot be removed', () => {
     it('removeParticipant refuses when the participant bought lots (400, no crash)', async () => {
       await sellLot(buyerId, 'REG-1');

@@ -146,12 +146,14 @@ const normalizeLot = (lot: any): LotRow => {
 
 const normalizeParticipation = (participation: any, clientById: Map<number, ClientRow>): ParticipationRow => {
   const client = resolveClient(participation?.client, clientById) || clientById.get(toNumber(getValue(participation, 'clientId', 'client_id')));
+  const localNumberValue = getValue(participation, 'localNumber', 'local_number');
   return {
     id: toNumber(participation?.id),
     enchereId: toNumber(getValue(participation, 'enchereId', 'enchere_id')),
     clientId: client?.id,
     client: client || normalizeClient(participation?.client),
-    localNumber: toNumber(getValue(participation, 'localNumber', 'local_number')),
+    // Keep null/absent as absent: toNumber(null) would store 0 and collide
+    localNumber: localNumberValue == null ? undefined : toNumber(localNumberValue),
     notes: participation?.notes,
     paid: participation?.paid,
     created_at: participation?.created_at,
@@ -323,18 +325,6 @@ const remove = <K extends keyof db_tables>(table: K, id: number) => {
   return true;
 };
 
-/** Removes every row matching `predicate` in a single load/write. Returns how many were removed. */
-const removeWhere = <K extends keyof db_tables>(table: K, predicate: (row: db_row<K>) => boolean) => {
-  const db = loadData();
-  const items = db[table];
-  const kept = items.filter(i => !predicate(i));
-  const removed = items.length - kept.length;
-  if (removed === 0) return 0;
-  (db as any)[table] = kept;
-  saveData(db);
-  return removed;
-};
-
 export default {
   loadData,
   saveData,
@@ -343,6 +333,5 @@ export default {
   insert,
   update,
   remove,
-  removeWhere,
   BACKUP_FILE
 };
