@@ -36,6 +36,7 @@ import {
 import { useAuction } from '../../context/AuctionContext.tsx';
 import Loading from '../../components/common/Loading.tsx';
 import EmptyState from '../../components/common/EmptyState.tsx';
+import ErrorAlert from '../../components/common/ErrorAlert.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
 import StatCard from '../../components/common/StatCard.tsx';
 import tableStyles from '../../components/ModernTable.module.css';
@@ -51,6 +52,7 @@ const ClientDetail = () => {
   const { clients: globalParticipants, encheres, updateClient, loading } = useAuction();
   const [tabValue, setTabValue] = useState(0);
   const [summary, setSummary] = useState<ClientSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -64,11 +66,16 @@ const ClientDetail = () => {
 
   // Participations and purchases come from the server: the auction list in context
   // carries no participants or lots.
-  useEffect(() => {
-    if (!id) return;
+  const loadSummary = () => {
+    setSummaryError(null);
     apiService.getClientSummary()
       .then(list => setSummary(list.find(s => s.clientId === parseInt(id!)) ?? null))
-      .catch(() => {});
+      .catch(e => setSummaryError(e instanceof Error ? e.message : String(e)));
+  };
+  useEffect(() => {
+    if (!id) return;
+    loadSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   if (!client && loading) {
@@ -117,8 +124,7 @@ const ClientDetail = () => {
   };
 
   const handleViewAuction = (auctionId: number) => {
-    // Redirect to the auction detail page, participants tab
-    navigate(`/auction/${auctionId}?tab=participants&clientId=${client.id}`);
+    navigate(`/auction/${auctionId}?tab=participants`);
   };
 
   const handleOpenEditDialog = () => {
@@ -172,6 +178,15 @@ const ClientDetail = () => {
       />
 
       <Grid container spacing={3}>
+        {summaryError && (
+          <Grid size={{ xs: 12 }}>
+            <ErrorAlert
+              error="Les participations et achats de cet acheteur n'ont pas pu être chargés."
+              onRetry={loadSummary}
+              title="Échec du chargement des statistiques."
+            />
+          </Grid>
+        )}
         <Grid size={{ xs: 12, md: 4, lg: 3 }}>
           <Card className={styles.infoCard}>
             <CardContent>

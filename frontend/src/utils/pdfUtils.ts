@@ -254,6 +254,8 @@ export const generateAndDownloadBill = async (
     await apiService.setParticipationPaymentStatus(participationId, customizations.paid);
   } catch (e) {
     console.error('[pdfUtils] Failed to mark participation as billed:', e);
+    // The paper says PAYÉ: the user must know the database did not record it
+    window.alert('La facture a été téléchargée, mais le statut de paiement n’a pas pu être enregistré. Réessayez ou vérifiez la fiche participant.');
   }
 };
 

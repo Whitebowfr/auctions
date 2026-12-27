@@ -28,6 +28,7 @@ import { Search, Email, Phone, Add as AddIcon, Delete as DeleteIcon } from '@mui
 import { useAuction } from '../../context/AuctionContext.tsx';
 import BulkImportForm from '../../components/participants/BulkImportForm.tsx';
 import EmptyState from '../../components/common/EmptyState.tsx';
+import ErrorAlert from '../../components/common/ErrorAlert.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
 import StatCard from '../../components/common/StatCard.tsx';
 import dialogStyles from '../../components/ModernDialog.module.css';
@@ -45,6 +46,7 @@ const ClientsDirectory = () => {
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
   const [summaries, setSummaries] = useState<ClientSummary[]>([]);
+  const [summariesError, setSummariesError] = useState<string | null>(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -58,7 +60,10 @@ const ClientsDirectory = () => {
   // Participation/purchase stats come from the server: the auction list in context
   // carries no participants or lots.
   const loadSummaries = () => {
-    apiService.getClientSummary().then(setSummaries).catch(() => {});
+    setSummariesError(null);
+    apiService.getClientSummary()
+      .then(setSummaries)
+      .catch(e => setSummariesError(e instanceof Error ? e.message : String(e)));
   };
   useEffect(() => { loadSummaries(); }, []);
 
@@ -159,6 +164,13 @@ const ClientsDirectory = () => {
 
   return (
     <Box className={styles.container}>
+      {summariesError && (
+        <ErrorAlert
+          error="Les statistiques des acheteurs n'ont pas pu être chargées. Les compteurs affichés (participations, achats, total) sont donc faux."
+          onRetry={loadSummaries}
+          title="Échec du chargement des statistiques."
+        />
+      )}
       <PageHeader
         title="Répertoire des acheteurs"
         actions={
