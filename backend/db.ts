@@ -182,9 +182,16 @@ const readBackupDb = (): raw_db_struct => {
 };
 
 const writeBackupDb = (db: db_struct) => {
-  // Atomic write: a crash mid-write must never leave a truncated store behind
+  // Atomic write + fsync: a crash mid-write, or a power loss after the rename,
+  // must never leave a truncated store behind
   const tmpFile = `${BACKUP_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2));
+  const fd = fs.openSync(tmpFile, 'w');
+  try {
+    fs.writeFileSync(fd, JSON.stringify(db, null, 2));
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmpFile, BACKUP_FILE);
 };
 
