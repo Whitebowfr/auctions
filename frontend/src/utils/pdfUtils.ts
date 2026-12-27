@@ -240,8 +240,8 @@ export const downloadPDF = (doc: jsPDF, filename: string) => {
 };
 
 /**
- * Generate, download the bill PDF and save the payment status chosen in the
- * dialog (0 = paid, null = no bill) on the participation.
+ * Generate, download the PDF bill and save the payment status chosen in the
+ * dialog (enum: 0 = Unpaid, 1-4 = paid by method, null = no bill) on the participation.
  * Use this instead of calling generateParticipantBill + downloadPDF manually.
  *
  * @param {Object} participant   - participant object (must have .id for the DB record)
@@ -264,7 +264,7 @@ export const generateAndDownloadBill = async (
   const filename = `facture_${billClient.name.replace(/\s+/g, '_')}_${auction.name.replace(/\s+/g, '_')}.pdf`;
   downloadPDF(doc, filename);
 
-  // Save the payment status chosen in the dialog (0 = paid, null = no bill)
+  // Save the payment status chosen in the dialog (enum: 0 = Unpaid, 1-4 = paid, null = no bill)
   try {
     await apiService.setParticipationPaymentStatus(participationId, customizations.paid);
   } catch (e) {
