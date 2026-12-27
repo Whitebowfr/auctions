@@ -280,7 +280,14 @@ const AuctionDetail = () => {
     });
   };
 
-  const handleTabChange = (_: any, newValue: any) => setTabIndex(newValue);
+  const handleTabChange = (_: any, newValue: any) => {
+    setTabIndex(newValue);
+    // Keep the tab in the URL so a refresh (or share) lands on the same tab
+    const params = new URLSearchParams(location.search);
+    if (newValue === 1) params.set('tab', 'participants');
+    else params.delete('tab');
+    navigate(`${location.pathname}?${params.toString()}`, { replace: true });
+  };
 
   // (old bundle-edit helpers removed; using bundlePrices/bundleBuyers + addSale instead)
 
