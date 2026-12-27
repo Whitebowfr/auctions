@@ -1,5 +1,7 @@
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+
 export const formatCurrency = (value: number | string | undefined) => {
-  return Number(value || 0).toFixed(2) + " €";
+  return eur.format(Number(value || 0));
 };
 
 export const formatDate = (dateString: string | undefined) => {

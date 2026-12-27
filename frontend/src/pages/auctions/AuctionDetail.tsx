@@ -1,5 +1,6 @@
 import AddIcon from '@mui/icons-material/Add';
 import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CircularProgress from '@mui/material/CircularProgress';
 import EditIcon from '@mui/icons-material/Edit';
@@ -23,10 +24,11 @@ import {
   TableRow,
   Tabs,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import Skeleton from '@mui/material/Skeleton';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../../types.ts';
 import { parseLotNumber, sortLotsByNumber } from '../../utils/lotSorting.ts';
@@ -38,7 +40,7 @@ import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
-import { computeBillTotals } from '../../utils/formatters.ts';
+import { computeBillTotals, formatCurrency } from '../../utils/formatters.ts';
 import styles from './AuctionDetail.module.css';
 
 type ParticipantFormType = Omit<Partial<Participation>, 'client'> & {
@@ -88,6 +90,17 @@ const AuctionDetail = () => {
   const [selectedParticipant, setSelectedParticipant] = useState<Participation | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+
+  // Tiny transient hint shown after an inline table edit is saved
+  const [saveHint, setSaveHint] = useState(false);
+  const saveHintTimer = useRef<number | undefined>(undefined);
+  const flashSaved = () => {
+    setSaveHint(true);
+    window.clearTimeout(saveHintTimer.current);
+    saveHintTimer.current = window.setTimeout(() => setSaveHint(false), 1400);
+  };
+  useEffect(() => () => window.clearTimeout(saveHintTimer.current), []);
+
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   const [transfering, setTransfering] = useState(false);
@@ -202,6 +215,7 @@ const AuctionDetail = () => {
         startingPrice: bundle.startingPrice,
       });
       cancelEditingBundle();
+      flashSaved();
     } catch (e) {
       // handled in context
       setSubmitting(false);
@@ -308,11 +322,13 @@ const AuctionDetail = () => {
         // Unsold lot: persist the edited starting price, don't drop the edit
         if (newPrice === lot.startingPrice) return;
         await updateBundle({ ...lot, startingPrice: newPrice });
+        flashSaved();
         return;
       }
       // Nothing changed: skip the redundant re-sale (write + full reload)
       if (newPrice === (lot.finalPrice ?? lot.startingPrice)) return;
       await addSale({ enchereId: auction.id, bundleId, participantId: buyerId, finalPrice: newPrice });
+      flashSaved();
     } catch (e) {
       // handled by context
     } finally {
@@ -352,6 +368,7 @@ const AuctionDetail = () => {
       setSubmitting(true);
       try {
         await addSale({ enchereId: auction.id, bundleId, participantId, finalPrice: parseFloat(priceValue) });
+        flashSaved();
       } catch (e) {
         // handled by context
       } finally {
@@ -366,6 +383,9 @@ const AuctionDetail = () => {
         <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
           <CircularProgress aria-label="chargement..." />
         </Box>
+      )}
+      {saveHint && (
+        <Box className={styles.saveHint} role="status">Enregistré</Box>
       )}
       <PageHeader backTo="/" backLabel="Retour aux ventes" title={auction.name} />
 
@@ -435,7 +455,7 @@ const AuctionDetail = () => {
                         {(() => {
                           const priceNum = b.finalPrice ?? b.startingPrice;
                           if (!priceNum || Number.isNaN(priceNum)) return '';
-                          return computeBillTotals(priceNum, auction.managementFeeRate!).total.toFixed(2);
+                          return formatCurrency(computeBillTotals(priceNum, auction.managementFeeRate!).total);
                         })()}
                       </TableCell>
                       <TableCell>
@@ -485,38 +505,38 @@ const AuctionDetail = () => {
                       <TableCell>
                         {isEditing ? (
                           <>
-                            <IconButton
-                              size="small"
-                              onClick={() => saveEditingBundle(b)}
-                            >
-                              <CheckIcon />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              onClick={() => cancelEditingBundle()}
-                            >
-                              ✕
-                            </IconButton>
+                            <Tooltip title="Enregistrer">
+                              <IconButton size="small" aria-label="Enregistrer" onClick={() => saveEditingBundle(b)}>
+                                <CheckIcon />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Annuler">
+                              <IconButton size="small" aria-label="Annuler" onClick={() => cancelEditingBundle()}>
+                                <CloseIcon />
+                              </IconButton>
+                            </Tooltip>
                           </>
                         ) : (
                           <>
-                            <IconButton
-                              size="small"
-                              onClick={() => startEditingBundle(b)}
-                            >
-                              <EditIcon />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={async () => {
-                                if (await confirm('Supprimer ce lot ?')) {
-                                  await deleteBundle(b.id);
-                                }
-                              }}
-                            >
-                              <DeleteIcon />
-                            </IconButton>
+                            <Tooltip title="Modifier">
+                              <IconButton size="small" aria-label="Modifier le lot" onClick={() => startEditingBundle(b)}>
+                                <EditIcon />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Supprimer">
+                              <IconButton
+                                size="small"
+                                color="error"
+                                aria-label="Supprimer le lot"
+                                onClick={async () => {
+                                  if (await confirm('Supprimer ce lot ?')) {
+                                    await deleteBundle(b.id);
+                                  }
+                                }}
+                              >
+                                <DeleteIcon />
+                              </IconButton>
+                            </Tooltip>
                           </>
                         )}
                       </TableCell>
@@ -558,9 +578,11 @@ const AuctionDetail = () => {
                 <TableCell />
                 <TableCell />
                 <TableCell>
-                  <IconButton size="small" onClick={handleAddBundleInline} disabled={submitting || !newBundleName}>
-                    <AddIcon />
-                  </IconButton>
+                  <Tooltip title="Ajouter le lot">
+                    <IconButton size="small" aria-label="Ajouter le lot" onClick={handleAddBundleInline} disabled={submitting || !newBundleName}>
+                      <AddIcon />
+                    </IconButton>
+                  </Tooltip>
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -629,8 +651,15 @@ const AuctionDetail = () => {
                   <TableRow
                     key={p.client?.id}
                     hover
-                    sx={{ cursor: 'pointer' }}
+                    tabIndex={0}
+                    sx={{ cursor: 'pointer', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
                     onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/auction/${auction.id}/participants/${p.client!.id}`);
+                      }
+                    }}
                   >
                     <TableCell>{p.localNumber || '-'}</TableCell>
                     <TableCell>{p.client?.name}</TableCell>
@@ -641,18 +670,21 @@ const AuctionDetail = () => {
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Button size="small" onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}>Voir</Button>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={async () => {
-                          if (await confirm('Retirer ce participant de cette vente ?')) {
-                            await deleteParticipant(auction.id, p.client!.id);
-                          }
-                        }}
-                        sx={{ ml: 1 }}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      <Tooltip title="Retirer le participant">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label="Retirer le participant"
+                          onClick={async () => {
+                            if (await confirm('Retirer ce participant de cette vente ?')) {
+                              await deleteParticipant(auction.id, p.client!.id);
+                            }
+                          }}
+                          sx={{ ml: 1 }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
                   </TableRow>
                 ))}

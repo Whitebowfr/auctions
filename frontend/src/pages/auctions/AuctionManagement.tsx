@@ -17,6 +17,7 @@ import {
   IconButton,
   Skeleton,
   TextField,
+  Tooltip,
   Typography
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -171,7 +172,7 @@ const AuctionManagement = () => {
               className={cardStyles.modernCard}
               sx={{
                 borderTop: 4,
-                borderColor: timeStatus.color === 'default' ? '#e2e8f0' : `${timeStatus.color}.main`,
+                borderColor: timeStatus.color === 'default' ? 'divider' : `${timeStatus.color}.main`,
               }}
             >
               <CardContent className={cardStyles.cardContent}>
@@ -179,10 +180,10 @@ const AuctionManagement = () => {
                   {enchere.name}
                 </Typography>
 
-                <Typography variant="body2" sx={{ color: '#64748b', mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <EventIcon fontSize="small" /> {formatDate(enchere.date)}
                 </Typography>
-                <Typography variant="body2" sx={{ color: '#64748b', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
                   <PlaceIcon fontSize="small" /> {enchere.address}
                 </Typography>
 
@@ -200,7 +201,8 @@ const AuctionManagement = () => {
                 </Box>
 
                 <Chip
-                  label={`${timeStatus.icon} ${timeStatus.label}`}
+                  icon={<timeStatus.icon fontSize="small" />}
+                  label={timeStatus.label}
                   color={timeStatus.color}
                   className={cardStyles.modernChip}
                   sx={{ mt: 1 }}
@@ -216,7 +218,7 @@ const AuctionManagement = () => {
                   color="primary"
                   variant="outlined"
                 >
-                  Voir le détail →
+                  Voir le détail
                 </Button>
                 <Button
                   size="small"
@@ -228,19 +230,22 @@ const AuctionManagement = () => {
                 >
                   PV de vente
                 </Button>
-                <IconButton
-                  size="small"
-                  color="error"
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    if (await confirm('Supprimer cette vente et toutes les données associées ?')) {
-                      await deleteEnchere(enchere.id);
-                    }
-                  }}
-                  sx={{ ml: 1 }}
-                >
-                  <DeleteIcon fontSize="small" />
-                </IconButton>
+                <Tooltip title="Supprimer la vente">
+                  <IconButton
+                    size="small"
+                    color="error"
+                    aria-label="Supprimer la vente"
+                    onClick={async (e) => {
+                      e.stopPropagation();
+                      if (await confirm('Supprimer cette vente et toutes les données associées ?')) {
+                        await deleteEnchere(enchere.id);
+                      }
+                    }}
+                    sx={{ ml: 1 }}
+                  >
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
               </CardActions>
             </Card>
           );

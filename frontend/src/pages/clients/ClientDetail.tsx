@@ -347,8 +347,16 @@ const ClientDetail = () => {
                             <TableCell className={tableStyles.tableCell}>
                               <Typography
                                 variant="subtitle2"
-                                sx={{ cursor: 'pointer', color: '#3b82f6' }}
+                                role="link"
+                                tabIndex={0}
+                                sx={{ cursor: 'pointer', color: 'primary.main', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '2px', borderRadius: '4px' } }}
                                 onClick={() => handleViewAuction(purchase.enchereId)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleViewAuction(purchase.enchereId);
+                                  }
+                                }}
                               >
                                 {encheres.find(val => val.id === purchase.enchereId)?.name}
                               </Typography>

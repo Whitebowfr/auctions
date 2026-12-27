@@ -34,7 +34,7 @@ import StatCard from '../../components/common/StatCard.tsx';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import styles from './ClientsDirectory.module.css';
-import { formatAsPhoneNumber } from '../../utils/formatters.ts';
+import { formatAsPhoneNumber, formatCurrency } from '../../utils/formatters.ts';
 import { processBulkImport } from '../../utils/participantUtils.ts';
 import { apiService } from '../../services/api.ts';
 import { Client, ClientSummary } from '../../../../types.ts';
@@ -303,8 +303,7 @@ const ClientsDirectory = () => {
 
                 <TableCell className={tableStyles.tableCell} align="right">
                   <Typography variant="body2" className={styles.moneyText}>
-                    {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
-                      .format(client.totalSpent)}
+                    {formatCurrency(client.totalSpent)}
                   </Typography>
                 </TableCell>
 

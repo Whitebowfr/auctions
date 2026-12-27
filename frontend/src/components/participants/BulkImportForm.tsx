@@ -5,7 +5,7 @@ import dialogStyles from '../ModernDialog.module.css';
 const BulkImportForm = ({ bulkText, setBulkText }: { bulkText: string; setBulkText: (value: string) => void }) => {
     return (
         <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" sx={{ mb: 2, color: '#64748b' }}>
+            <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
                 Entrez les données (un seul par ligne): <strong>Nom; Email; Téléphone; Adresse</strong>
             </Typography>
             <TextField
