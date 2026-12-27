@@ -1,4 +1,4 @@
-import { Client, Participation, Enchere, Lot } from "../types.ts";
+import { Client, Participation, Enchere, Lot, PaymentStatus } from "../types.ts";
 import fs from 'fs';
 import path from 'path';
 
@@ -147,6 +147,8 @@ const normalizeLot = (lot: any): LotRow => {
 const normalizeParticipation = (participation: any, clientById: Map<number, ClientRow>): ParticipationRow => {
   const client = resolveClient(participation?.client, clientById) || clientById.get(toNumber(getValue(participation, 'clientId', 'client_id')));
   const localNumberValue = getValue(participation, 'localNumber', 'local_number');
+  // Legacy stores kept a boolean: true = paid, false = no bill was issued
+  const paidValue = participation?.paid;
   return {
     id: toNumber(participation?.id),
     enchereId: toNumber(getValue(participation, 'enchereId', 'enchere_id')),
@@ -155,7 +157,7 @@ const normalizeParticipation = (participation: any, clientById: Map<number, Clie
     // Keep null/absent as absent: toNumber(null) would store 0 and collide
     localNumber: localNumberValue == null ? undefined : toNumber(localNumberValue),
     notes: participation?.notes,
-    paid: participation?.paid,
+    paid: paidValue === true ? PaymentStatus.Paid : paidValue === false ? null : paidValue,
     created_at: participation?.created_at,
     participationId: toNumber(getValue(participation, 'participationId', 'participation_id') ?? 0) || undefined
   };
@@ -225,14 +227,14 @@ const loadDbInternal = (): migrated_db_struct => {
     }
 
     const raw = readBackupDb();
-    if (needsMigration(raw.version)) {
-      log(`Migrating DB from version ${raw.version} to ${DB_VERSION}`);
-      cachedDb = { ...normalizeDb(raw), version: DB_VERSION } as migrated_db_struct;
-      writeBackupDb(cachedDb);
-    } else {
-      log("Found DB with version" + raw.version);
-      cachedDb = raw as migrated_db_struct;
-    }
+    // Normalize on every load: a file can carry the current version number but
+    // still hold old-shaped rows (missing managementFeeRate, boolean paid, ...)
+    const migrating = needsMigration(raw.version);
+    if (migrating) log(`Migrating DB from version ${raw.version} to ${DB_VERSION}`);
+    cachedDb = { ...normalizeDb(raw), version: DB_VERSION } as migrated_db_struct;
+    // Rewrite the file only when the version changed; old-shaped rows at the
+    // current version are healed in memory and land on disk with the next write
+    if (migrating) writeBackupDb(cachedDb);
     cachedMtimeMs = fs.statSync(BACKUP_FILE).mtimeMs;
     return cachedDb;
   } catch (e) {

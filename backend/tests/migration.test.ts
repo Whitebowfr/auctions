@@ -45,7 +45,7 @@ describe('legacy v1 adoption and migration', () => {
     assert.equal(participation.client?.id, 1, 'client_id resolved to the client row');
     assert.equal(participation.client?.name, 'Legacy Client');
     assert.equal(participation.localNumber, 2, 'local_number -> localNumber');
-    assert.equal(participation.paid, true);
+    assert.equal(participation.paid, 1, 'legacy boolean true -> PaymentStatus.Paid');
   });
 
   it('renames the legacy file so it can never be re-adopted over the real store', () => {
