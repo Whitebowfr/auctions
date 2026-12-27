@@ -34,6 +34,22 @@ type BillCustomizationDialogProps = {
   auction?: { name?: string; sales?: any[]; bundles?: any[] } | null;
 };
 
+// Built from the CURRENT participant every time the dialog opens, so switching
+  // participants (the component stays mounted) never reuses stale data
+const initialCustomizations = (participant: NonNullable<BillCustomizationDialogProps['participant']>, auction: NonNullable<BillCustomizationDialogProps['auction']>) => ({
+  title: `Facture - ${participant.client?.name || 'Client'}`,
+  includeNotes: false,
+  // Start from the current payment status so regenerating a bill never
+  // silently resets a participant already marked as paid
+  paid: participant.paid ?? 0,
+  footer: `${auction.name || 'Vente aux enchères'} - Le ${new Date().toLocaleDateString("fr-FR")}`,
+  name: participant.client?.name || '',
+  email: participant.client?.email || '',
+  address: participant.client?.address || '',
+  phone: participant.client?.phone || '',
+  fraisEnSus: 0,
+});
+
 const BillCustomizationDialog = ({
   open,
   onClose,
@@ -41,26 +57,17 @@ const BillCustomizationDialog = ({
   participant,
   auction
 }: BillCustomizationDialogProps) => {
-  const [customizations, setCustomizations] = useState({
-    title: `Facture - ${participant?.client?.name || 'Client'}`,
-    includeNotes: false,
-    // Start from the current payment status so regenerating a bill never
-    // silently resets a participant already marked as paid
-    paid: participant?.paid ?? 0,
-    footer: `${auction?.name || 'Vente aux enchères'} - Le ${new Date().toLocaleDateString("fr-FR")}`,
-    name: participant?.client?.name || '',
-    email: participant?.client?.email || '',
-    address: participant?.client?.address || '',
-    phone: participant?.client?.phone || '',
-    fraisEnSus: 0,
-  });
+  const [customizations, setCustomizations] = useState<Record<string, any>>(() =>
+    participant && auction ? initialCustomizations(participant, auction) : {}
+  );
 
   const [purchases, setPurchases] = useState<any[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
-  // Initialize purchases and selection when dialog opens / participant or auction changes
+  // Initialize customizations and purchases from the CURRENT participant each time the dialog opens
   React.useEffect(() => {
     if (!open || !participant || !auction) return;
+    setCustomizations(initialCustomizations(participant, auction));
     const participantSales = salesOfParticipant(auction.sales || [], participant);
     // Map to include bundle details if available
     const detailed = participantSales.map((sale: any) => ({ ...sale, bundle: (auction.bundles || []).find((b: any) => b.id === sale.bundleId) }));
