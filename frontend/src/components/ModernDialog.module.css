@@ -46,27 +46,3 @@
   border-color: #2563eb;
   border-width: 2px;
 }
-
-.primaryButton {
-  background-color: #2563eb;
-  text-transform: none;
-  font-weight: 500;
-  padding: 8px 16px;
-  border-radius: 8px;
-}
-
-.primaryButton:hover {
-  background-color: #1e40af;
-}
-
-.secondaryButton {
-  color: #64748b;
-  text-transform: none;
-  font-weight: 500;
-  padding: 8px 16px;
-  border-radius: 8px;
-}
-
-.secondaryButton:hover {
-  background-color: #f1f5f9;
-}

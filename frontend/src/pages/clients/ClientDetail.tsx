@@ -169,7 +169,7 @@ const ClientDetail = () => {
           <Button
             startIcon={<Edit />}
             variant="outlined"
-            className={styles.editButton}
+            color="primary"
             onClick={handleOpenEditDialog}
           >
             Modifier
@@ -308,8 +308,8 @@ const ClientDetail = () => {
                               <Button
                                 variant="outlined"
                                 size="small"
+                                color="primary"
                                 onClick={() => handleViewAuction(participation.enchereId)}
-                                className={styles.viewButton}
                               >
                                 Voir la vente
                               </Button>
@@ -457,14 +457,12 @@ const ClientDetail = () => {
         <DialogActions className={dialogStyles.dialogActions}>
           <Button
             onClick={() => setEditDialogOpen(false)}
-            className={dialogStyles.secondaryButton}
           >
             Annuler
           </Button>
           <Button
             onClick={handleSaveClient}
             variant="contained"
-            className={dialogStyles.primaryButton}
             disabled={!editForm.name}
           >
             Enregistrer les modifications

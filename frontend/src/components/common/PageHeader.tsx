@@ -24,7 +24,7 @@ const PageHeader = ({ title, backTo, backLabel = 'Retour', actions, avatar }: Pa
       {backTo && (
         <Button
           onClick={() => navigate(backTo)}
-          className={styles.backButton}
+          color="secondary"
           startIcon={<ArrowBack />}
         >
           {backLabel}

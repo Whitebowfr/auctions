@@ -667,10 +667,9 @@ const AuctionDetail = () => {
           </TextField>
         </DialogContent>
         <DialogActions className={dialogStyles.dialogActions}>
-          <Button onClick={() => setTransferDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
+          <Button onClick={() => setTransferDialogOpen(false)}>Annuler</Button>
           <Button
             variant="contained"
-            className={dialogStyles.primaryButton}
             disabled={!transferTargetId || transfering || transferTargetId === auction.id}
             onClick={async () => {
               if (!transferTargetId) return;

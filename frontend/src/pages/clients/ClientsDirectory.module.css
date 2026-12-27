@@ -63,14 +63,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.viewButton {
-  text-transform: none !important;
-  font-weight: 500 !important;
-  color: #3b82f6 !important;
-  border-color: #3b82f6 !important;
-  border-radius: 8px !important;
-}
-
 .paginationContainer {
   display: flex;
   justify-content: center;

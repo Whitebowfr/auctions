@@ -249,14 +249,14 @@ const BillCustomizationDialog = ({
       <DialogActions className={styles.dialogActions}>
         <Button
           onClick={onClose}
-          className={styles.secondaryButton}
+          
         >
           Annuler
         </Button>
         <Button
           onClick={handleGenerate}
           variant="contained"
-          className={styles.primaryButton}
+          
         >
           Générer la facture
         </Button>

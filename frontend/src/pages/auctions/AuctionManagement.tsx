@@ -143,7 +143,7 @@ const AuctionManagement = () => {
           <Button
             variant="contained"
             onClick={() => setOpen(true)}
-            className={styles.createButton}
+            
             disabled={loading}
           >
             Créer une nouvelle vente aux enchères
@@ -213,7 +213,7 @@ const AuctionManagement = () => {
                     e.stopPropagation();
                     handleViewAuction(enchere);
                   }}
-                  className={styles.viewButton}
+                  color="primary"
                   variant="outlined"
                 >
                   Voir le détail →
@@ -295,7 +295,6 @@ const AuctionManagement = () => {
         <DialogActions className={dialogStyles.dialogActions}>
           <Button
             onClick={() => setOpen(false)}
-            className={dialogStyles.secondaryButton}
             disabled={submitting}
           >
             Annuler
@@ -303,7 +302,6 @@ const AuctionManagement = () => {
           <Button
             onClick={handleSubmit}
             variant="contained"
-            className={dialogStyles.primaryButton}
             disabled={submitting || !formData.name || !formData.date || !formData.address}
           >
             {submitting ? 'En cours de création...' : 'Créer la vente'}
@@ -385,7 +383,6 @@ const AuctionManagement = () => {
         <DialogActions className={dialogStyles.dialogActions}>
           <Button
             onClick={() => setReportDialogOpen(false)}
-            className={dialogStyles.secondaryButton}
           >
             Annuler
           </Button>
@@ -393,7 +390,6 @@ const AuctionManagement = () => {
             onClick={handleGenerateReport}
             variant="contained"
             startIcon={<PictureAsPdfIcon />}
-            className={dialogStyles.primaryButton}
           >
             Générer le PDF
           </Button>

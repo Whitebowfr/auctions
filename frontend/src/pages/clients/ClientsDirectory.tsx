@@ -312,8 +312,8 @@ const ClientsDirectory = () => {
                     <Button
                       variant="outlined"
                       size="small"
+                      color="primary"
                       onClick={() => handleViewClient(client)}
-                      className={styles.viewButton}
                     >
                       Voir le profil
                     </Button>
@@ -377,10 +377,8 @@ const ClientsDirectory = () => {
           <BulkImportForm bulkText={bulkText} setBulkText={setBulkText} />
         </DialogContent>
         <DialogActions className={dialogStyles.dialogActions}>
-          <Button onClick={() => setImportDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
           <Button
             variant="contained"
-            className={dialogStyles.primaryButton}
             disabled={!bulkText.trim()}
             onClick={handleBulkImport}
           >
@@ -436,10 +434,8 @@ const ClientsDirectory = () => {
           </Box>
         </DialogContent>
         <DialogActions className={dialogStyles.dialogActions}>
-          <Button onClick={() => setAddDialogOpen(false)} className={dialogStyles.secondaryButton}>Annuler</Button>
           <Button
             variant="contained"
-            className={dialogStyles.primaryButton}
             onClick={handleCreateClient}
             disabled={!newClientForm.name.trim()}
           >
