@@ -3,7 +3,7 @@
  */
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { api, post, put, del } from './helpers.ts';
+import { api, post, put, del, baseUrl } from './helpers.ts';
 
 describe('Clients API', () => {
   let aliceId: number;
@@ -67,6 +67,27 @@ describe('Clients API', () => {
     assert.equal(res.body.message, 'Client introuvable');
   });
 
+  it('REGRESSION: persists notes on create and update', async () => {
+    const created = await post('/api/clients', { name: 'Client Notes', notes: 'Première note' });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.notes, 'Première note');
+
+    const updated = await put(`/api/clients/${created.body.id}`, { name: 'Client Notes', notes: 'Note modifiée' });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.notes, 'Note modifiée');
+    const reread = await api(`/api/clients/${created.body.id}`);
+    assert.equal(reread.body.notes, 'Note modifiée', 'notes must not be dropped on save');
+  });
+
+  it('rejects a malformed JSON body with 400 (not 500)', async () => {
+    const res = await fetch(`${baseUrl}/api/clients`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"name":'
+    });
+    assert.equal(res.status, 400);
+  });
+
   it('rejects update without a name (400)', async () => {
     const res = await put(`/api/clients/${bobId}`, { email: 'x@example.fr' });
     assert.equal(res.status, 400);
@@ -101,5 +122,38 @@ describe('Clients API', () => {
     const res = await del('/api/clients/999999');
     assert.equal(res.status, 404);
     assert.equal(res.body.message, 'Client introuvable');
+  });
+
+  it('REGRESSION: refuses to delete a client with adjudged lots (400)', async () => {
+    const enchere = await post('/api/encheres', { name: 'VENTE GARDE CLIENT', date: '2026-06-02' });
+    const client = await post('/api/clients', { name: 'Client Adjudicataire' });
+    await post(`/api/encheres/${enchere.body.id}/participants`, { clientId: client.body.id, localNumber: 1 });
+    const lot = await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot adjugé', starting_price: 10, number: '1' });
+    await post(`/api/lots/${lot.body.id}/sell`, { clientId: client.body.id, soldPrice: 100 });
+
+    const res = await del(`/api/clients/${client.body.id}`);
+    assert.equal(res.status, 400);
+    assert.match(res.body.message, /lots adjugés/);
+
+    await del(`/api/encheres/${enchere.body.id}`);
+  });
+
+  it('REGRESSION: summary endpoint reports per-client stats', async () => {
+    const enchere = await post('/api/encheres', { name: 'VENTE SUMMARY', date: '2026-06-03' });
+    const client = await post('/api/clients', { name: 'Client Summary' });
+    await post(`/api/encheres/${enchere.body.id}/participants`, { clientId: client.body.id, localNumber: 4 });
+    const lot = await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot summary', starting_price: 10, number: '1' });
+    await post(`/api/lots/${lot.body.id}/sell`, { clientId: client.body.id, soldPrice: 250 });
+
+    const res = await api('/api/clients/summary');
+    assert.equal(res.status, 200);
+    const row = res.body.find((s: any) => s.clientId === client.body.id);
+    assert.equal(row.participationCount, 1);
+    assert.equal(row.purchaseCount, 1);
+    assert.equal(row.totalSpent, 250);
+    assert.deepEqual(row.participations, [{ enchereId: enchere.body.id, localNumber: 4 }]);
+    assert.equal(row.purchases.length, 1);
+
+    await del(`/api/encheres/${enchere.body.id}`);
   });
 });

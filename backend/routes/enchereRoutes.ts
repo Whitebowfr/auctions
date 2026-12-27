@@ -2,20 +2,16 @@ import express from 'express'
 const router = express.Router();
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import {
-  getAllEncheres,
+  getEncheresList,
   getEnchereById,
   createEnchere,
   updateEnchere,
-  deleteEnchere,
-  getEncheresList
+  deleteEnchere
 } from '../controllers/enchereController.ts';
 import { getLotsForEnchere, createLot } from '../controllers/lotController.ts';
 
 // GET /api/encheres
 router.get('/', asyncHandler(getEncheresList));
-
-// GET /api/encheres/with-details (aggregated view)
-router.get('/all', asyncHandler(getAllEncheres));
 
 // GET /api/encheres/:id
 router.get('/:id', asyncHandler(getEnchereById));

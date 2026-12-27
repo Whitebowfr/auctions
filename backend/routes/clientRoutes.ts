@@ -6,6 +6,7 @@ import { asyncHandler } from '../middleware/asyncHandler.ts';
 import {
   getAllClients,
   getClientById,
+  getClientSummary,
   createClient,
   updateClient,
   deleteClient
@@ -13,6 +14,9 @@ import {
 
 // GET /api/clients
 router.get('/', asyncHandler(getAllClients));
+
+// GET /api/clients/summary (must be declared before /:id)
+router.get('/summary', asyncHandler(getClientSummary));
 
 // GET /api/clients/:id
 router.get('/:id', asyncHandler(getClientById));

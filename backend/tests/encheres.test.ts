@@ -47,6 +47,36 @@ describe('Encheres API', () => {
     assert.equal(res.body.message, 'Enchère introuvable');
   });
 
+  it('REGRESSION: list reports fresh participant and lot counters', async () => {
+    const enchere = await post('/api/encheres', { name: 'VENTE COMPTEURS', date: '2026-07-15' });
+    const client = await post('/api/clients', { name: 'Compteur Client' });
+    await post(`/api/encheres/${enchere.body.id}/participants`, { clientId: client.body.id, localNumber: 1 });
+    await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot compté', starting_price: 5, number: '1' });
+    await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot compté 2', starting_price: 5, number: '2' });
+
+    const res = await api('/api/encheres');
+    const row = res.body.find((e: any) => e.id === enchere.body.id);
+    assert.equal(row.participantAmount, 1);
+    assert.equal(row.bundleAmount, 2);
+
+    await del(`/api/clients/${client.body.id}`);
+    await del(`/api/encheres/${enchere.body.id}`);
+  });
+
+  it('REGRESSION: detail attaches the buyer (soldTo) to sold lots', async () => {
+    const enchere = await post('/api/encheres', { name: 'VENTE SOLDTO', date: '2026-07-16' });
+    const client = await post('/api/clients', { name: 'Adjudicataire SoldTo' });
+    await post(`/api/encheres/${enchere.body.id}/participants`, { clientId: client.body.id, localNumber: 1 });
+    const lot = await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot vendu', starting_price: 10, number: '1' });
+    await post(`/api/lots/${lot.body.id}/sell`, { clientId: client.body.id, soldPrice: 42 });
+
+    const res = await api(`/api/encheres/${enchere.body.id}`);
+    const sold = res.body.bundles.find((l: any) => l.id === lot.body.id);
+    assert.equal(sold.soldTo.id, client.body.id);
+    // lot left sold: client cannot be deleted (guarded), enchere cascade removes the lot
+    await del(`/api/encheres/${enchere.body.id}`);
+  });
+
   it('updates an existing enchere (PUT)', async () => {
     const enchere = await post('/api/encheres', { name: 'VENTE AVANT', date: '2026-08-01', address: 'Fauillet' });
     const res = await put(`/api/encheres/${enchere.body.id}`, { name: 'VENTE APRÈS', date: '2026-08-15', address: 'Marmande' });

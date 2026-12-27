@@ -6,9 +6,10 @@ import { Request, Response, NextFunction } from 'express';
  */
 const errorHandler = (error: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error(error);
-  res.status(500).json({
-    success: false,
-    message: error.message || 'Erreur interne du serveur'
+  // express.json() parse failures are bad input, not a server error
+  const parseError = error?.type === 'entity.parse.failed';
+  res.status(parseError ? 400 : 500).json({
+    message: parseError ? 'Corps JSON invalide' : (error.message || 'Erreur interne du serveur')
   });
 };
 

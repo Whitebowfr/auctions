@@ -101,6 +101,16 @@ describe('Lots API', () => {
       await del(`/api/clients/${outsider.body.id}`);
     });
 
+    it('rejects negative or non-numeric prices (400)', async () => {
+      const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Lot prix invalide', starting_price: 5, number: '53' });
+      assert.equal((await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: -50 })).status, 400);
+      assert.equal((await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 'abc' })).status, 400);
+      // Nothing was recorded (an unsold lot has no soldToId/finalPrice)
+      const res = await api(`/api/lots/${lot.body.id}`);
+      assert.equal(res.body.soldToId == null, true);
+      assert.equal(res.body.finalPrice, undefined);
+    });
+
     it('marks a lot as sold for a registered participant', async () => {
       const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Lot adjugé', starting_price: 100, number: '52' });
       const res = await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 250 });
@@ -110,6 +120,15 @@ describe('Lots API', () => {
       assert.equal(res.body.soldPrice, 250);
       assert.equal(res.body.soldTo.id, clientId); // embedded client for convenience
     });
+
+    it('re-selling a lot updates the price (regression: stale finalPrice)', async () => {
+      const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Lot revendu', starting_price: 100, number: '54' });
+      await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 250 });
+      const res = await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 300 });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.finalPrice, 300, 'finalPrice must not keep the previous sale price');
+      assert.equal((await api(`/api/lots/${lot.body.id}`)).body.finalPrice, 300);
+    });
   });
 
   it('deletes a lot (200) and it disappears', async () => {
@@ -118,5 +137,16 @@ describe('Lots API', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.message, 'Lot supprimé avec succès');
     assert.equal((await api(`/api/lots/${lot.body.id}`)).status, 404);
+  });
+
+  it('REGRESSION: refuses to delete an adjudged lot (400)', async () => {
+    const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Lot adjugé indélébile', starting_price: 10, number: '61' });
+    await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 100 });
+
+    const res = await del(`/api/lots/${lot.body.id}`);
+    assert.equal(res.status, 400);
+    assert.match(res.body.message, /adjugé/);
+    // Still there
+    assert.equal((await api(`/api/lots/${lot.body.id}`)).status, 200);
   });
 });

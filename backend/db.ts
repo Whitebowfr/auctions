@@ -5,6 +5,8 @@ import path from 'path';
 const DATA_DIR = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
   : path.join(import.meta.dirname, 'data');
+// Legacy installs keep their data in db.json (written by the old JS backend).
+// db.backup.json is the current store.
 const DATA_FILE = path.join(DATA_DIR, 'db.json');
 const BACKUP_FILE = path.join(DATA_DIR, 'db.backup.json');
 
@@ -113,7 +115,7 @@ const normalizeEnchere = (enchere: any): EnchereRow => ({
   name: enchere?.name || '',
   date: enchere?.date,
   address: enchere?.address,
-  managementFeeRate: enchere?.managementFeeRate,
+  managementFeeRate: enchere?.managementFeeRate ?? 11.9,
   created_at: enchere?.created_at,
   metadata: enchere?.metadata,
 });
@@ -152,45 +154,27 @@ const normalizeParticipation = (participation: any, clientById: Map<number, Clie
     clientId: client?.id,
     client: client || normalizeClient(getValue(participation, 'client', 'client')),
     localNumber: toNumber(getValue(participation, 'localNumber', 'local_number')),
+    notes: participation?.notes,
     paid: participation?.paid,
     created_at: participation?.created_at,
     participationId: toNumber(getValue(participation, 'participationId', 'participation_id') ?? 0) || undefined
   };
 };
 
-const ensureProperDatabase = (db: db_struct): db_struct => {
-  // Denormalized counters so list views don't need to load every lot/participation
-  db.encheres.forEach(enchere => {
-    enchere.participantAmount = db.participation.filter(p => p.enchereId === enchere.id).length;
-    enchere.bundleAmount = db.lots.filter(l => l.enchereId === enchere.id).length;
-  });
-
-  return db;
-};
-
 const normalizeDb = (data: raw_db_struct): db_struct => {
   const clients = (data.clients || []).map(normalizeClient);
   const clientById = new Map<number, ClientRow>(clients.map(client => [client.id, client]));
 
-  return ensureProperDatabase({
+  return {
     version: data.version ?? DB_VERSION,
     clients,
     encheres: (data.encheres || []).map(normalizeEnchere),
     lots: (data.lots || []).map(lot => normalizeLot(lot)),
     participation: (data.participation || []).map(participation => normalizeParticipation(participation, clientById))
-  });
+  };
 };
 
 const needsMigration = (version: number | undefined) => version !== DB_VERSION;
-
-const cloneFileAsBackup = (sourceFile: string = DATA_FILE, backupFile: string = BACKUP_FILE) => {
-  if (!fs.existsSync(sourceFile)) {
-    return false;
-  }
-
-  fs.copyFileSync(sourceFile, backupFile);
-  return true;
-};
 
 const readBackupDb = (): raw_db_struct => {
   const raw = fs.readFileSync(BACKUP_FILE, 'utf8');
@@ -198,19 +182,23 @@ const readBackupDb = (): raw_db_struct => {
 };
 
 const writeBackupDb = (db: db_struct) => {
-  fs.writeFileSync(BACKUP_FILE, JSON.stringify(db, null, 2));
+  // Atomic write: a crash mid-write must never leave a truncated store behind
+  const tmpFile = `${BACKUP_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2));
+  fs.renameSync(tmpFile, BACKUP_FILE);
 };
 
-/** Recreates missing data files from the defaults. */
+/** Boots the store: legacy installs keep data in db.json, which is adopted as the store once. */
 const ensureDataFiles = () => {
-  if (!fs.existsSync(DATA_FILE)) {
-    log("Database missing, recreating...");
-    fs.writeFileSync(DATA_FILE, JSON.stringify(DEFAULT_DB, null, 2));
-  }
-
   if (!fs.existsSync(BACKUP_FILE)) {
-    log("Backup file not found, recreating...");
-    if (!cloneFileAsBackup()) {
+    if (fs.existsSync(DATA_FILE)) {
+      // One-way adoption: the legacy file is renamed so a lost store can never
+      // re-adopt stale v1 data over the real one
+      log("Adopting legacy db.json as the database file...");
+      fs.copyFileSync(DATA_FILE, BACKUP_FILE);
+      fs.renameSync(DATA_FILE, path.join(DATA_DIR, 'db.legacy.json'));
+    } else {
+      log("Database file not found, recreating...");
       writeBackupDb(DEFAULT_DB);
     }
   }
@@ -240,12 +228,11 @@ const loadDbInternal = (): migrated_db_struct => {
     }
     cachedMtimeMs = fs.statSync(BACKUP_FILE).mtimeMs;
     return cachedDb;
-  } catch (e: any) {
-    console.error('Failed to read DB backup, recreating:', e.message);
-    cachedDb = { ...normalizeDb(DEFAULT_DB), version: DB_VERSION } as migrated_db_struct;
-    writeBackupDb(cachedDb);
-    cachedMtimeMs = fs.statSync(BACKUP_FILE).mtimeMs;
-    return cachedDb;
+  } catch (e) {
+    // Never overwrite the store on a read failure: a corrupted file must stay
+    // recoverable by hand instead of being silently replaced by empty defaults.
+    console.error('Failed to read database file:', e);
+    throw e;
   }
 };
 
@@ -352,7 +339,6 @@ const removeWhere = <K extends keyof db_tables>(table: K, predicate: (row: db_ro
 export default {
   loadData,
   saveData,
-  cloneFileAsBackup,
   getAll,
   getById,
   findBy,
@@ -360,6 +346,5 @@ export default {
   update,
   remove,
   removeWhere,
-  DATA_FILE,
   BACKUP_FILE
 };

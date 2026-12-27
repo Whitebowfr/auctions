@@ -1,6 +1,31 @@
 import db from '../db.ts';
 import { Request, Response } from 'express';
-import { ApiError, Client } from '../../types.ts';
+import { ApiError, Client, ClientSummary } from '../../types.ts';
+
+/**
+ * Per-client stats for the directory and detail pages, computed server-side:
+ * the frontend context only holds participants/lots for auctions visited in-session.
+ */
+export const getClientSummary = (_: Request, res: Response<ClientSummary[]>) => {
+  const clients = db.getAll('clients');
+  const participation = db.getAll('participation');
+  const lots = db.getAll('lots');
+
+  const summaries: ClientSummary[] = clients.map(client => {
+    const myParticipations = participation.filter(p => p.client?.id === client.id);
+    const purchases = lots.filter(l => l.soldToId === client.id);
+    return {
+      clientId: client.id,
+      participationCount: myParticipations.length,
+      purchaseCount: purchases.length,
+      totalSpent: purchases.reduce((sum, l) => sum + (l.finalPrice || 0), 0),
+      participations: myParticipations.map(p => ({ enchereId: p.enchereId!, localNumber: p.localNumber! })),
+      purchases
+    };
+  });
+
+  res.json(summaries);
+};
 
 /**
  * Get all clients
@@ -24,13 +49,13 @@ export const getClientById = (req: Request<{ id: number }>, res: Response<Client
  * Create a new client
  */
 export const createClient = (req: Request, res: Response<Client | ApiError>) => {
-  const { name, email, phone, address } = req.body;
+  const { name, email, phone, address, notes } = req.body;
   if (!name) return res.status(400).json({ message: 'Le nom est requis' });
 
   const existing = db.getAll('clients').find(c => (c.name || '').toLowerCase() === (name || '').toLowerCase());
   if (existing) return res.status(409).json({ message: 'Un client porte déjà ce nom' });
 
-  const record = db.insert('clients', { name, email, phone: phone || '', address: address || '' });
+  const record = db.insert('clients', { name, email, phone: phone || '', address: address || '', notes });
   res.status(201).json(record);
 };
 
@@ -39,13 +64,13 @@ export const createClient = (req: Request, res: Response<Client | ApiError>) => 
  */
 export const updateClient = (req: Request<{ id: number }>, res: Response<Client | ApiError>) => {
   const { id } = req.params;
-  const { name, email, phone, address } = req.body;
+  const { name, email, phone, address, notes } = req.body;
   if (!name) return res.status(400).json({ message: 'Le nom est requis' });
 
   const existing = db.getById('clients', id);
   if (!existing) return res.status(404).json({ message: 'Client introuvable' });
 
-  const updated = db.update('clients', id, { name, email: email || '', phone: phone || '', address: address || '' });
+  const updated = db.update('clients', id, { name, email: email || '', phone: phone || '', address: address || '', notes });
   res.json(updated as Client);
 };
 
@@ -60,12 +85,15 @@ export const deleteClient = (req: Request<{ id: number }>, res: Response<{ messa
   const client = db.getById('clients', numericId);
   if (!client) return res.status(404).json({ message: 'Client introuvable' });
 
-  // Remove all participations linked to this client (single write)
-  db.removeWhere('participation', p => p.client?.id === numericId);
+  // Same guard as removeParticipant: never orphan lots sold to this client
+  const hasSoldLots = db.getAll('lots').some(l => l.soldToId === numericId);
+  if (hasSoldLots) return res.status(400).json({ message: 'Impossible de supprimer un client ayant des lots adjugés' });
 
-  // Finally, remove the client itself
-  const ok = db.remove('clients', numericId);
-  if (!ok) return res.status(500).json({ message: 'Échec de la suppression du client' });
+  // One load/write: client and its participations disappear atomically
+  const data = db.loadData();
+  data.participation = data.participation.filter(p => p.client?.id !== numericId);
+  data.clients = data.clients.filter(c => c.id !== numericId);
+  db.saveData(data);
 
   res.json({ message: 'Client et participations associées supprimés avec succès' });
 };

@@ -10,10 +10,13 @@ import errorHandler from './middleware/errorHandler.ts';
 
 const app = express();
 const URL = process.env.REACT_APP_URL || "http://localhost:8080";
-const PORT = process.env.PORT || 8080;
+const PORT = Number(process.env.PORT) || 8080;
 
 // Middleware
-app.use(cors());
+// CORS is only needed for the dev frontend (localhost:3000). The production build is
+// served by this same server (same origin), and any other origin must not be able to
+// read or write the unauthenticated API.
+app.use(cors({ origin: ['http://localhost:3000', 'http://127.0.0.1:3000'] }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -44,7 +47,8 @@ app.use(errorHandler);
 // Initialize and start server
 const startServer = async () => {
   try {
-    app.listen(PORT, () => {
+    // Laptop-only tool: bind to loopback so no other device on the network can reach the API
+    app.listen(PORT, '127.0.0.1', () => {
       console.log(`Le logiciel est lancé sur l'URL suivante : ${URL}`);
     });
   } catch (error) {

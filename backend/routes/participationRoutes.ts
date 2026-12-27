@@ -7,7 +7,8 @@ import {
   updateParticipant,
   removeParticipant,
   updatePaymentStatus,
-  deleteParticipationById
+  deleteParticipationById,
+  transferParticipants
 } from '../controllers/participationController.ts';
 
 // GET /api/encheres/:enchereId/participants
@@ -24,6 +25,9 @@ router.delete('/encheres/:enchereId/participants/:clientId', asyncHandler(remove
 
 // Delete a participation by its internal id (optionally force to bypass lots check)
 router.delete('/participation/:id', asyncHandler(deleteParticipationById));
+
+// Bulk transfer: copies all source participants to the target enchere, replacing its list
+router.post('/encheres/:enchereId/participants/transfer', asyncHandler(transferParticipants));
 
 router.patch('/participation/:id/payment', updatePaymentStatus);
 

@@ -1,5 +1,5 @@
 import db from '../db.ts';
-import { sortLotsByNumber } from '../utils/lotSorting.ts';
+import { sortLotsByNumber } from '../../frontend/src/utils/lotSorting.ts';
 import { Enchere, ApiError } from '../../types.ts'
 import { Request, Response } from 'express'
 
@@ -7,18 +7,16 @@ import { Request, Response } from 'express'
  * Get all encheres (auctions)
  */
 export const getEncheresList = (_: any, res: Response<any[]>) => {
-  // Full list sorted by date, most recent first (the frontend uses this for the index page)
-  const encheres = db.getAll('encheres')
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-  res.json(encheres);
-};
-
-/**
- * Get all encheres with their participants, lots, and sales (aggregated view)
- */
-export const getAllEncheres = (_: any, res: Response<Enchere[]>) => {
-  const encheres = db.getAll('encheres').sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
+  // Full list sorted by date, most recent first (the frontend uses this for the index page).
+  // Counters are computed on read: cached denormalized values went stale on every write.
+  const encheres = db.getAll('encheres');
+  const participations = db.getAll('participation');
+  const lots = db.getAll('lots');
+  encheres.forEach(enchere => {
+    enchere.participantAmount = participations.filter(p => p.enchereId === enchere.id).length;
+    enchere.bundleAmount = lots.filter(l => l.enchereId === enchere.id).length;
+  });
+  encheres.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   res.json(encheres);
 };
 
@@ -33,8 +31,9 @@ export const getEnchereById = (req: Request<{ id: number }>, res: Response<Enche
 
   if (!enchere) return res.status(404).json({ message: 'Enchère introuvable' });
 
-  // Bundles
-  enchere.bundles = sortLotsByNumber(db.getAll('lots').filter(l => l.enchereId === Number(id)));
+  // Bundles, with the buyer attached so the frontend never has to resolve soldToId twice
+  enchere.bundles = sortLotsByNumber(db.getAll('lots').filter(l => l.enchereId === Number(id)))
+    .map(lot => lot.soldToId != null ? { ...lot, soldTo: db.getById('clients', lot.soldToId) } : lot);
 
   res.json(enchere);
 };
@@ -68,10 +67,10 @@ export const updateEnchere = (req: Request<{ id: number }>, res: Response<Encher
 
 export const deleteEnchere = (req: Request<{ id: number }>, res: Response<ApiError>) => {
   const { id } = req.params;
-  const ok = db.remove('encheres', id);
-  if (!ok) return res.status(404).json({ message: 'Enchère introuvable' });
-  // Also remove lots and participations for that enchere
+  // One load/write: dropping the enchere and its lots/participations atomically
   const data = db.loadData();
+  if (!data.encheres.some(e => e.id === Number(id))) return res.status(404).json({ message: 'Enchère introuvable' });
+  data.encheres = data.encheres.filter(e => e.id !== Number(id));
   data.lots = data.lots.filter(l => l.enchereId !== Number(id));
   data.participation = data.participation.filter(p => p.enchereId !== Number(id));
   db.saveData(data);

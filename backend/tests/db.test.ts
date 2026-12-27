@@ -3,6 +3,7 @@
  * Runs against an isolated temp DATA_DIR set before import.
  */
 import { mkdtempSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { describe, it } from 'node:test';
@@ -96,5 +97,21 @@ describe('db module', () => {
     db.insert('clients', { name: 'Client Persistant' });
     const reloaded = db.loadData();
     assert.ok(reloaded.clients.some(c => c.name === 'Client Persistant'));
+  });
+
+  it('REGRESSION: keeps participation notes (they used to be dropped by normalize)', () => {
+    const enchere = db.insert('encheres', { name: 'VENTE NOTES', date: '2026-01-01' });
+    const client = db.insert('clients', { name: 'Client Notes' });
+    const participation = db.insert('participation', { enchereId: enchere.id, clientId: client.id, localNumber: 1, notes: 'VIP' });
+    assert.equal(db.getById('participation', participation.id!)?.notes, 'VIP');
+  });
+
+  it('REGRESSION: a corrupted store throws instead of being replaced by empty defaults', () => {
+    db.insert('clients', { name: 'Client Avant Panne' });
+    writeFileSync(db.BACKUP_FILE, '{ ceci n est pas du JSON');
+
+    assert.throws(() => db.loadData());
+    // The damaged file must stay on disk so it can be recovered by hand
+    assert.equal(readFileSync(db.BACKUP_FILE, 'utf8'), '{ ceci n est pas du JSON');
   });
 });

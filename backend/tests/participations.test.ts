@@ -50,6 +50,16 @@ describe('Participations API', () => {
     assert.equal(res.body.message, 'Ce client participe déjà à cette enchère');
   });
 
+  it('rejects an explicit participation id that is already taken (409)', async () => {
+    const parts = await api(`/api/encheres/${enchereId}/participants`);
+    const usedId = parts.body[0].id;
+    const newcomer = await post('/api/clients', { name: 'Conflit Id' });
+    const res = await post(`/api/encheres/${enchereId}/participants`, {
+      clientId: newcomer.body.id, localNumber: 9, participationId: usedId
+    });
+    assert.equal(res.status, 409);
+  });
+
   it('adds a participant as unpaid (201)', async () => {
     const newcomer = await post('/api/clients', { name: 'Nouveau Participant' });
     const res = await post(`/api/encheres/${enchereId}/participants`, { clientId: newcomer.body.id, localNumber: 7 });
@@ -64,6 +74,18 @@ describe('Participations API', () => {
     assert.equal(res.status, 200);
     assert.ok(res.body.length >= 2);
     assert.ok(res.body.every((p: any) => p.enchereId === enchereId));
+  });
+
+  it('REGRESSION: persists participant notes on add and update', async () => {
+    const client = await post('/api/clients', { name: 'Participant Notes' });
+    const added = await post(`/api/encheres/${enchereId}/participants`, { clientId: client.body.id, localNumber: 9, notes: 'VIP' });
+    assert.equal(added.status, 201);
+    assert.equal(added.body.notes, 'VIP');
+
+    const updated = await put(`/api/encheres/${enchereId}/participants/${client.body.id}`, { notes: 'Très VIP' });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.notes, 'Très VIP');
+    assert.equal(updated.body.localNumber, 9, 'localNumber untouched by a notes-only update');
   });
 
   it('updates a participant local number (PUT)', async () => {
@@ -135,5 +157,41 @@ describe('Participations API', () => {
     assert.equal(noBill.body.paid, null);
 
     assert.equal((await patch('/api/participation/999999/payment', { paid: 1 })).status, 404);
+
+    const junk = await patch(`/api/participation/${partId}/payment`, { paid: 'payé' });
+    assert.equal(junk.status, 400, 'non-numeric payment status must be rejected');
+    const after = await api(`/api/encheres/${enchereId}/participants`);
+    assert.equal(after.body.find((p: any) => p.id === partId)?.paid, null, 'stored value untouched');
+  });
+
+  describe('REGRESSION: bulk transfer replaces the target list atomically', () => {
+    it('copies every source participant, notes and local numbers included', async () => {
+      const target = await post('/api/encheres', { name: 'VENTE CIBLE TRANSFERT', date: '2026-06-25' });
+      const targetId = target.body.id;
+
+      // Target starts with a participant who must be replaced
+      const old = await post('/api/clients', { name: 'Vieux Participant Cible' });
+      await post(`/api/encheres/${targetId}/participants`, { clientId: old.body.id, localNumber: 1, notes: 'old' });
+
+      const sourceParts = (await api(`/api/encheres/${enchereId}/participants`)).body;
+      const res = await post(`/api/encheres/${enchereId}/participants/transfer`, { targetEnchereId: targetId });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.transferred, sourceParts.length);
+
+      const targetParts = (await api(`/api/encheres/${targetId}/participants`)).body;
+      assert.equal(targetParts.length, sourceParts.length);
+      assert.ok(!targetParts.some((p: any) => p.client?.id === old.body.id), 'old target participants are replaced');
+      assert.ok(targetParts.every((p: any) => sourceParts.some((s: any) => s.client?.id === p.client?.id && s.localNumber === p.localNumber)), 'clients and local numbers carried over');
+      assert.ok(targetParts.some((p: any) => p.notes === 'Très VIP'), 'notes carried over');
+      // Source untouched
+      assert.equal((await api(`/api/encheres/${enchereId}/participants`)).body.length, sourceParts.length);
+    });
+
+    it('validates the destination (400/404)', async () => {
+      assert.equal((await post(`/api/encheres/${enchereId}/participants/transfer`, {})).status, 400);
+      assert.equal((await post(`/api/encheres/${enchereId}/participants/transfer`, { targetEnchereId: enchereId })).status, 400);
+      assert.equal((await post(`/api/encheres/${enchereId}/participants/transfer`, { targetEnchereId: 999999 })).status, 404);
+      assert.equal((await post('/api/encheres/999999/participants/transfer', { targetEnchereId: 1 })).status, 404);
+    });
   });
 });
