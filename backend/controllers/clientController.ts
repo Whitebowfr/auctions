@@ -70,6 +70,10 @@ export const updateClient = (req: Request<{ id: number }>, res: Response<Client 
   const existing = db.getById('clients', id);
   if (!existing) return res.status(404).json({ message: 'Client introuvable' });
 
+  // Same uniqueness rule as createClient, excluding the client itself
+  const duplicate = db.getAll('clients').find(c => c.id !== Number(id) && (c.name || '').toLowerCase() === (name || '').toLowerCase());
+  if (duplicate) return res.status(409).json({ message: 'Un client porte déjà ce nom' });
+
   const updated = db.update('clients', id, { name, email: email || '', phone: phone || '', address: address || '', notes });
   res.json(updated as Client);
 };

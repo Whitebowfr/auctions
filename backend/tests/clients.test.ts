@@ -36,6 +36,20 @@ describe('Clients API', () => {
     assert.equal(res.body.message, 'Un client porte déjà ce nom');
   });
 
+  it('rejects a rename colliding with another client (409), allows keeping its own name', async () => {
+    const other = await post('/api/clients', { name: 'Renommable' });
+    assert.equal(other.status, 201);
+
+    // case-insensitive collision with Alice
+    const clash = await put(`/api/clients/${other.body.id}`, { name: 'alice martin' });
+    assert.equal(clash.status, 409);
+
+    // renaming a client to its own (differently cased) name is not a collision
+    const self = await put(`/api/clients/${aliceId}`, { name: 'ALICE MARTIN' });
+    assert.equal(self.status, 200);
+    assert.equal(self.body.name, 'ALICE MARTIN');
+  });
+
   it('lists clients sorted by name', async () => {
     const res = await api('/api/clients');
     assert.equal(res.status, 200);
