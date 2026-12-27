@@ -29,22 +29,27 @@ export const validatePhoneNumber = (text: string) => {
 /** TVA contained in a TTC amount: montant × 0,2/1,2. */
 export const tvaFromTtc = (ttc: number) => ttc * (0.2 / 1.2);
 
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
 /**
  * Bill arithmetic. Lot prices are TTC (their TVA = price × 0,2/1,2). The fee is
  * TTC too: feeRate% of the TTC lot total, with its TVA included in the fee
  * (fee TVA = fee × 0,2/1,2). Total = TTC lot total + TTC fee (+ frais en sus).
+ * Every part is rounded to centimes and subtotals sum the rounded parts, so the
+ * printed lines always add up to the printed totals on the bill.
  */
 export const computeBillTotals = (totalAmount: number, feeRate: number, fraisEnSus = 0) => {
-  const frais = totalAmount * feeRate / 100;
-  const tvaFrais = tvaFromTtc(frais);
-  const tvaFraisEnSus = fraisEnSus * 0.2;
-  const sousTotal2 = frais + fraisEnSus + tvaFraisEnSus;
+  const ttc = round2(totalAmount);
+  const frais = round2(ttc * feeRate / 100);
+  const fraisEnSusRounded = round2(fraisEnSus);
+  const tvaFraisEnSus = round2(fraisEnSusRounded * 0.2);
+  const sousTotal2 = round2(frais + fraisEnSusRounded + tvaFraisEnSus);
   return {
     frais,
-    tvaFrais,
+    tvaFrais: round2(tvaFromTtc(frais)),
     tvaFraisEnSus,
     sousTotal2,
-    total: totalAmount + sousTotal2,
-    dontTva: tvaFromTtc(totalAmount)
+    total: round2(ttc + sousTotal2),
+    dontTva: round2(tvaFromTtc(ttc))
   };
 };

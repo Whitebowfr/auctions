@@ -35,4 +35,13 @@ describe('computeBillTotals', () => {
     const t = computeBillTotals(250, 0);
     expect(t.total).toBeCloseTo(250);
   });
+
+  it('rounds every part to centimes so the printed lines add up', () => {
+    // Unrounded, the fee (2.00396…) and its TVA would round inconsistently
+    // against Sous-total 2; rounded parts must sum exactly to the totals.
+    const t = computeBillTotals(16.84, 11.9, 0.02);
+    const cents = (x: number) => Math.round(x * 100);
+    expect(cents(t.sousTotal2)).toBe(cents(t.frais) + cents(0.02) + cents(t.tvaFraisEnSus));
+    expect(cents(t.total)).toBe(cents(16.84) + cents(t.sousTotal2));
+  });
 });
