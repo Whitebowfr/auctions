@@ -9,14 +9,14 @@ export const formatDate = (dateString: string | undefined) => {
 export const formatAsPhoneNumber = (text: string) => {
   text = text.replaceAll(' ', '')
   if (text.length < 4) return text
-  let output = ""
   if (text[0] === "+") {
-    output = "+" + text[1] + text[2] + ' ' + text[3] + ' '
-    text = text.substring(4)
+    const digits = text.slice(1).replace(/\D/g, '')
+    // French numbers keep the familiar "+33 X XX XX .." grouping
+    if (digits.startsWith('33')) return ('+33 ' + digits[2] + ' ' + digits.slice(3).replace(/.{2}/g, '$& ')).trimEnd()
+    // Any other country code: pair the digits after the '+' (best effort)
+    return ('+' + digits.replace(/.{2}/g, '$& ')).trimEnd()
   }
-  output += text.replace(/.{2}/g, '$& ')
-  output = output.trim()
-  return output
+  return text.replace(/.{2}/g, '$& ').trim()
 }
 
 export const validatePhoneNumber = (text: string) => {

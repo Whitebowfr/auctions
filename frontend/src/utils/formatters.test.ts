@@ -1,4 +1,16 @@
-import { computeBillTotals, tvaFromTtc } from './formatters.ts';
+import { computeBillTotals, formatAsPhoneNumber, tvaFromTtc } from './formatters.ts';
+
+describe('formatAsPhoneNumber', () => {
+  it('keeps the French "+33 X XX .." grouping', () => {
+    expect(formatAsPhoneNumber('+33612345678')).toBe('+33 6 12 34 56 78');
+    expect(formatAsPhoneNumber('0553641259')).toBe('05 53 64 12 59');
+  });
+
+  it('does not mangle foreign numbers starting with +', () => {
+    // Regression: the old code assumed "+33" and ate a digit of any other code
+    expect(formatAsPhoneNumber('+39 333 123')).toBe('+39 33 31 23');
+  });
+});
 
 describe('computeBillTotals', () => {
   // Regression guard for the money on the bill: lot prices are TTC, the 11.9%
