@@ -125,6 +125,11 @@ const AuctionDetail = () => {
   const visibleParticipants = (auction.participants ?? [])
     .filter(p => !filterNoBuys || (auction.bundles ?? []).some(s => s.soldTo?.id === p.client?.id));
 
+  // The Facture column only means something once the client bought a lot here:
+  // everyone else is N/A, even when paid is 0 (the default for new participants)
+  const hasPurchases = (clientId?: number) =>
+    (auction.bundles ?? []).some(b => (b.soldToId ?? b.soldTo?.id) === clientId);
+
 
   const getNextBundleNumber = () => {
     if (!auction || !auction.bundles || auction.bundles.length === 0) {
@@ -624,7 +629,7 @@ const AuctionDetail = () => {
                     <TableCell>{p.client?.email || '-'}</TableCell>
                     <TableCell>{p.client?.phone || '-'}</TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      {p.paid === null || p.paid === undefined ? <PaymentStatusChip bought={false} paid={0} /> : <PaymentStatusChip bought paid={p.paid} />}
+                      {hasPurchases(p.client?.id) ? <PaymentStatusChip bought paid={p.paid ?? 0} /> : <PaymentStatusChip bought={false} paid={0} />}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Button size="small" onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}>Voir</Button>
