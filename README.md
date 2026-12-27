@@ -50,10 +50,15 @@ Windows : `start.bat` lance le serveur et ouvre le navigateur.
   c'est la source des bugs les plus coûteux déjà corrigés (transfert de
   participants, sélection des lots à facturer). Un test de non-régression existe
   dans `frontend/src/utils/participantUtils.test.ts`.
+- **Calcul des prix (facture)** : chaque prix adjugé est **TTC** (sa TVA
+  incluse = `prix × 0,2/1,2` ; la facture affiche une colonne « Dont TVA » par
+  lot). Les honoraires (% du total TTC des lots, défaut 11,9 %) sont eux aussi
+  **TTC** : leur TVA est incluse dans le montant des honoraires
+  (`honoraires × 0,2/1,2`), pas ajoutée. Total = total TTC des lots + honoraires
+  TTC (+ frais en sus éventuels, HT avec TVA 20 % ajoutée). Implémentation :
+  `computeBillTotals` dans `frontend/src/utils/formatters.ts`.
 - **Frais de vente** : le taux (défaut 11,9 %) est fourni par le backend
-  (`normalizeEnchere` dans `db.ts`). Ne pas le recopier côté frontend. TVA 20 %
-  sur les frais (HT) ; les prix adjudicés sont **TTC**, la TVA incluse se
-  calcule `montant × 0,2/1,2`.
+  (`normalizeEnchere` dans `db.ts`). Ne pas le recopier côté frontend.
 - **Garde-fous métier** : on ne supprime ni un client ni un participant ayant des
   lots adjugés (sauf `DELETE /api/participation/:id?force=true`). Le transfert de
   participants entre ventes passe par `POST /api/encheres/:id/participants/transfer`

@@ -72,7 +72,7 @@ const ParticipantDetail = () => {
   const totalSpent = participantSales.reduce((sum, sale) => sum + (sale.finalPrice || 0), 0);
   const billTotals = computeBillTotals(totalSpent, auction.managementFeeRate!);
   const totalOwed = billTotals.total;
-  const honorairesTtc = billTotals.frais + billTotals.tvaFrais;
+  const honorairesTtc = billTotals.frais; // fees are TTC
   const totalItems = participantSales.length;
 
   // Get bundle details for each purchase

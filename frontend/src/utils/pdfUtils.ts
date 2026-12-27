@@ -15,7 +15,7 @@ import {
 } from 'docx';
 import { jsPDF } from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-import { formatCurrency, formatDate, computeBillTotals } from './formatters.ts';
+import { formatCurrency, formatDate, computeBillTotals, tvaFromTtc } from './formatters.ts';
 import { apiService } from '../services/api.ts';
 
 // Register the autoTable plugin once, at module load
@@ -128,17 +128,19 @@ export const generateParticipantBill = (participant: any, purchases: any[], auct
   const tableBody = purchases.map(purchase => {
     const bundle = purchase.bundle || {};
     const lotNumber = bundle.number ?? bundle.id ?? purchase.bundleId;
+    const price = Number(purchase.finalPrice || 0);
     return [
       lotNumber,
       bundle.name || `Lot sans nom`,
-      `${formatCurrency(purchase.finalPrice)}`,
+      `${formatCurrency(price)}`,
+      `${formatCurrency(tvaFromTtc(price))}`,
     ];
   });
 
   // Add purchases table
   doc.autoTable({
     startY: 110,
-    head: [['N. Lot', 'Description', 'Prix (TTC)']],
+    head: [['N. Lot', 'Description', 'Prix (TTC)', 'Dont TVA (20%)']],
     body: tableBody,
     ...TABLE_STYLES,
     margin: { top: 105 }
@@ -157,8 +159,8 @@ export const generateParticipantBill = (participant: any, purchases: any[], auct
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 20,
     tableWidth: "wrap",
-    head: [[`Honoraires (${auction.managementFeeRate}% HT)`, `${formatCurrency(frais)}`]],
-    body: [["TVA (20%)", `${formatCurrency(tvaFrais)}`]],
+    head: [[`Honoraires (${auction.managementFeeRate}% TTC)`, `${formatCurrency(frais)}`]],
+    body: [["Dont TVA (20%)", `${formatCurrency(tvaFrais)}`]],
     styles: { cellPadding: 1 }
   })
   if (fraisensus > 0) {

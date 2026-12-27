@@ -1,16 +1,16 @@
-import { computeBillTotals } from './formatters.ts';
+import { computeBillTotals, tvaFromTtc } from './formatters.ts';
 
 describe('computeBillTotals', () => {
-  // Regression guard for the money on the bill: a 100 € lot is TTC (fees are HT,
-  // TVA 20% added on the fee amount), fees at 11.9%.
-  it('adds 11.9% fees + 20% TVA on fees to a TTC total', () => {
+  // Regression guard for the money on the bill: lot prices are TTC, the 11.9%
+  // fee is TTC too (its TVA is included, not added), fees at 11.9%.
+  it('total = TTC lots + 11.9% TTC fees (TVA included in the fee)', () => {
     const t = computeBillTotals(100, 11.9);
     expect(t.frais).toBeCloseTo(11.9);
-    expect(t.tvaFrais).toBeCloseTo(2.38);
-    expect(t.sousTotal2).toBeCloseTo(14.28);
-    expect(t.total).toBeCloseTo(114.28);
+    expect(t.tvaFrais).toBeCloseTo(11.9 * (0.2 / 1.2));
+    expect(t.sousTotal2).toBeCloseTo(11.9);
+    expect(t.total).toBeCloseTo(111.9);
     // "Dont TVA" on the TTC adjudication price: 100 × 0,2/1,2
-    expect(t.dontTva).toBeCloseTo(100 * (0.2 / 1.2));
+    expect(t.dontTva).toBeCloseTo(tvaFromTtc(100));
   });
 
   it('applies 20% TVA on frais en sus too', () => {

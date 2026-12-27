@@ -26,21 +26,25 @@ export const validatePhoneNumber = (text: string) => {
   return "Numéro invalide"
 }
 
+/** TVA contained in a TTC amount: montant × 0,2/1,2. */
+export const tvaFromTtc = (ttc: number) => ttc * (0.2 / 1.2);
+
 /**
- * Bill arithmetic. Adjudication prices are TTC (included TVA = montant × 0,2/1,2);
- * fees are HT, with 20% TVA added on the fee amount (same for "frais en sus").
+ * Bill arithmetic. Lot prices are TTC (their TVA = price × 0,2/1,2). The fee is
+ * TTC too: feeRate% of the TTC lot total, with its TVA included in the fee
+ * (fee TVA = fee × 0,2/1,2). Total = TTC lot total + TTC fee (+ frais en sus).
  */
 export const computeBillTotals = (totalAmount: number, feeRate: number, fraisEnSus = 0) => {
   const frais = totalAmount * feeRate / 100;
-  const tvaFrais = frais * 0.2;
+  const tvaFrais = tvaFromTtc(frais);
   const tvaFraisEnSus = fraisEnSus * 0.2;
-  const sousTotal2 = frais + tvaFrais + fraisEnSus + tvaFraisEnSus;
+  const sousTotal2 = frais + fraisEnSus + tvaFraisEnSus;
   return {
     frais,
     tvaFrais,
     tvaFraisEnSus,
     sousTotal2,
     total: totalAmount + sousTotal2,
-    dontTva: totalAmount * (0.2 / 1.2)
+    dontTva: tvaFromTtc(totalAmount)
   };
 };
