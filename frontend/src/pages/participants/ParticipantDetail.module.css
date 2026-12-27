@@ -2,7 +2,6 @@
   padding: 24px 0;
   max-width: 1280px;
   margin: 0 auto;
-  animation: fadeInUp 0.6s ease-out;
 }
 
 .header {
@@ -10,9 +9,9 @@
 }
 
 .participantInfo {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e7e5e4;
   padding: 32px;
   margin-bottom: 32px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -21,13 +20,13 @@
 .participantName {
   font-weight: 700 !important;
   font-size: 2.25rem !important;
-  color: #0f172a;
+  color: #1c1917;
   letter-spacing: -0.025em;
   margin-bottom: 8px !important;
 }
 
 .bidderNumber {
-  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  background: #8b2635;
   color: white;
   padding: 8px 16px;
   border-radius: 8px;
@@ -48,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 15px;
-  color: #64748b;
+  color: #57534e;
   font-size: 0.875rem;
 }
 
@@ -60,7 +59,7 @@
 }
 
 .summaryLabel {
-  color: #64748b;
+  color: #57534e;
   font-size: 0.875rem;
   font-weight: 500;
   text-transform: uppercase;
@@ -70,7 +69,7 @@
 .sectionTitle {
   font-weight: 600 !important;
   font-size: 1.5rem !important;
-  color: #0f172a;
+  color: #1c1917;
   margin-bottom: 20px !important;
   display: flex;
   align-items: center;
@@ -88,15 +87,9 @@
 .purchaseCard {
   background: white;
   border-radius: 12px;
-  border: 1px solid #e6eef7;
+  border: 1px solid #e7e5e4;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.03);
-  transition: all 0.2s ease;
   overflow: hidden;
-}
-
-.purchaseCard:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.06);
 }
 
 .purchaseCardContent {
@@ -106,7 +99,7 @@
 .bundleName {
   font-weight: 600 !important;
   font-size: 1.05rem !important;
-  color: #0f172a;
+  color: #1c1917;
   margin-bottom: 6px !important;
 }
 
@@ -118,13 +111,13 @@
 }
 
 .totalOwed {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  background: #8b2635;
   color: white;
   padding: 24px;
-  border-radius: 16px;
+  border-radius: 12px;
   text-align: center;
   margin-top: 32px;
-  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .totalOwedAmount {

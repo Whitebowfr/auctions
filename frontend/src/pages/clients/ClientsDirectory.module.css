@@ -2,7 +2,6 @@
   padding: 24px 0;
   max-width: 1280px;
   margin: 0 auto;
-  animation: fadeInUp 0.6s ease-out;
 }
 
 .searchField {
@@ -11,8 +10,8 @@
 
 .statsCard {
   margin-bottom: 32px;
-  border-radius: 16px !important;
-  border: 1px solid #e2e8f0;
+  border-radius: 12px !important;
+  border: 1px solid #e7e5e4;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
   overflow: hidden;
 }
@@ -31,13 +30,13 @@
 }
 
 .clientAvatar {
-  background-color: #3b82f6 !important;
+  background-color: #8b2635 !important;
   color: white !important;
 }
 
 .clientName {
   font-weight: 600 !important;
-  color: #1e293b;
+  color: #292524;
 }
 
 .contactInfo {

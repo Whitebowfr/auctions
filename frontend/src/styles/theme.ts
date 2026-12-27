@@ -3,18 +3,19 @@ import { createTheme } from '@mui/material/styles';
 /**
  * Single source of truth for the app's visual identity.
  *
- * Palette follows the slate/blue scheme used across the CSS modules:
- * blue-600 primary, slate text/borders, emerald success, amber warning.
- * Buttons are never uppercased app-wide (typography.button.textTransform).
+ * Palette: deep bordeaux primary over warm-neutral stone tones — sober,
+ * judicial, deliberately off the default blue-SaaS look. Semantic colors
+ * (emerald/amber/red) stay distinct from the primary. Buttons are never
+ * uppercased app-wide (typography.button.textTransform).
  */
 const theme = createTheme({
   palette: {
     primary: {
-      main: '#2563eb',
-      dark: '#1e40af',
+      main: '#8b2635',
+      dark: '#6e1f2b',
     },
     secondary: {
-      main: '#64748b',
+      main: '#57534e',
     },
     error: {
       main: '#dc2626',
@@ -26,21 +27,21 @@ const theme = createTheme({
       main: '#059669',
     },
     background: {
-      default: '#f8fafc',
+      default: '#f7f6f4',
       paper: '#ffffff',
     },
     text: {
-      primary: '#0f172a',
-      secondary: '#64748b',
+      primary: '#1c1917',
+      secondary: '#57534e',
     },
-    divider: '#e2e8f0',
+    divider: '#e7e5e4',
   },
   shape: {
     borderRadius: 8,
   },
   typography: {
     fontFamily:
-      "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
     h1: { fontSize: '2rem', fontWeight: 700 },
     h2: { fontSize: '1.75rem', fontWeight: 700 },
     h3: { fontSize: '1.5rem', fontWeight: 700 },

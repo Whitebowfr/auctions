@@ -1,7 +1,7 @@
 .tableContainer {
   background: white;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e7e5e4;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   overflow: auto;
   max-height: 640px;
@@ -9,16 +9,16 @@
 }
 
 .tableHeader {
-  background-color: #f8fafc;
+  background-color: #f7f6f4;
 }
 
 .tableHeaderCell {
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: #f8fafc;
+  background-color: #f7f6f4;
   font-weight: 600;
-  color: #475569;
+  color: #44403c;
   padding: 16px;
 }
 
@@ -31,10 +31,10 @@
 }
 
 .tableRow:hover {
-  background-color: #f1f5f9;
+  background-color: #f1efec;
 }
 
 .tableCell {
   padding: 12px 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e7e5e4;
 }

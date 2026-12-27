@@ -11,16 +11,16 @@
 .icon {
   display: flex;
   justify-content: center;
-  color: #cbd5e1;
+  color: #d6d3d1;
   margin-bottom: 12px;
 }
 
 .title {
-  color: #64748b;
+  color: #57534e;
   font-weight: 600;
 }
 
 .description {
-  color: #94a3b8;
+  color: #a8a29e;
   margin-top: 4px;
 }
