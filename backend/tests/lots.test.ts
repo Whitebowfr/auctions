@@ -66,6 +66,12 @@ describe('Lots API', () => {
     assert.equal(res.body.startingPrice, 20); // preserved
   });
 
+  it('rejects a non-numeric starting price (400) on create and update', async () => {
+    assert.equal((await post(`/api/encheres/${enchereId}/lots`, { name: 'X', startingPrice: 'abc' })).status, 400);
+    const created = await post(`/api/encheres/${enchereId}/lots`, { name: 'Y', startingPrice: 10 });
+    assert.equal((await put(`/api/lots/${created.body.id}`, { name: 'Y', startingPrice: 'abc' })).status, 400);
+  });
+
   it('returns 404 for unknown lots', async () => {
     assert.equal((await api('/api/lots/999999')).status, 404);
     assert.equal((await put('/api/lots/999999', { name: 'X' })).status, 404);

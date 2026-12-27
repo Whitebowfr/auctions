@@ -17,6 +17,7 @@ export const createLot = (req: Request<{ enchereId: number }>, res: Response<any
   const { name, number } = req.body;
   const startingPrice = pick(req.body, 'startingPrice', 'starting_price');
   if (!name) return res.status(400).json({ message: 'Le nom est requis' });
+  if (startingPrice != null && !Number.isFinite(Number(startingPrice))) return res.status(400).json({ message: 'Le prix de départ doit être un nombre' });
 
   const enchere = db.getById('encheres', enchereId);
   if (!enchere) return res.status(404).json({ message: 'Enchère introuvable' });
@@ -36,6 +37,7 @@ export const updateLot = (req: Request<{ id: number }>, res: Response<any>) => {
   const { name, number } = req.body;
   const startingPrice = pick(req.body, 'startingPrice', 'starting_price');
   if (!name) return res.status(400).json({ message: 'Le nom est requis' });
+  if (startingPrice != null && !Number.isFinite(Number(startingPrice))) return res.status(400).json({ message: 'Le prix de départ doit être un nombre' });
 
   const existing = db.getById('lots', id);
   if (!existing) return res.status(404).json({ message: 'Lot introuvable' });
