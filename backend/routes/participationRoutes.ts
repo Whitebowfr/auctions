@@ -25,6 +25,6 @@ router.delete('/participation/:id', asyncHandler(deleteParticipationById));
 // Bulk transfer: copies all source participants to the target enchere, replacing its list
 router.post('/encheres/:enchereId/participants/transfer', asyncHandler(transferParticipants));
 
-router.patch('/participation/:id/payment', updatePaymentStatus);
+router.patch('/participation/:id/payment', asyncHandler(updatePaymentStatus));
 
 export default router;
