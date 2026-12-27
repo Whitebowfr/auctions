@@ -452,7 +452,7 @@ const AuctionDetail = () => {
                           if (!buyerId) return null;
                           const buyer = (auction.participants ?? []).find(p => (p.clientId ?? p.client?.id) === buyerId);
                           if (!buyer || buyer.paid === null || buyer.paid === undefined) return null;
-                          return PaymentStatusChip({ bought: true, paid: buyer.paid });
+                          return <PaymentStatusChip bought paid={buyer.paid} />;
                         })()}
                       </TableCell>
                       <TableCell>
@@ -610,7 +610,7 @@ const AuctionDetail = () => {
                     <TableCell>{p.client?.email || '-'}</TableCell>
                     <TableCell>{p.client?.phone || '-'}</TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      {p.paid === null || p.paid === undefined ? PaymentStatusChip({ bought: false, paid: 0 }) : PaymentStatusChip({ bought: true, paid: p.paid })}
+                      {p.paid === null || p.paid === undefined ? <PaymentStatusChip bought={false} paid={0} /> : <PaymentStatusChip bought paid={p.paid} />}
                     </TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <Button size="small" onClick={() => navigate(`/auction/${auction.id}/participants/${p.client!.id}`)}>Voir</Button>
