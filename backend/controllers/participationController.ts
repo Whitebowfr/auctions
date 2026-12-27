@@ -24,6 +24,12 @@ export const addParticipant = (req: Request<AddParticipantParams>, res: Response
   const existing = db.getAll('participation').find((p) => p.enchereId === Number(enchereId) && p.client?.id === Number(clientId));
   if (existing) return res.status(409).json({ message: 'Ce client participe déjà à cette enchère' });
 
+  // Bidder numbers must stay unique inside one enchere
+  if (localNumber !== undefined && localNumber !== null
+    && db.getAll('participation').some(p => p.enchereId === Number(enchereId) && p.localNumber === Number(localNumber))) {
+    return res.status(409).json({ message: "Ce numéro d'enchérisseur est déjà utilisé" });
+  }
+
   // Allow providing an explicit participation ID for transfer operations
   const insertObj: Partial<Participation> = { client, localNumber, enchereId, notes, paid: PaymentStatus.Unpaid };
   // An explicit id is used for transfer operations: it must be free, else the

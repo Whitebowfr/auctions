@@ -268,7 +268,8 @@ const AuctionDetail = () => {
         email: value.email || '',
         phone: value.phone || '',
         address: value.address || '',
-        notes: ''
+        // Keep the client's stored notes: the submit updates the whole client object
+        notes: value.notes || ''
       },
       localNumber: value.localNumber ? value.localNumber : -1
     });
@@ -285,15 +286,18 @@ const AuctionDetail = () => {
   const handlePriceBlur = async (bundleId: number) => {
     const buyerId = bundleBuyers[bundleId];
     const price = bundlePrices[bundleId];
-    if (buyerId && price) {
-      setSubmitting(true);
-      try {
-        await addSale({ enchereId: auction.id, bundleId, participantId: buyerId, finalPrice: parseFloat(price) });
-      } catch (e) {
-        // handled by context
-      } finally {
-        setSubmitting(false);
-      }
+    const newPrice = parseFloat(price);
+    if (!buyerId || !Number.isFinite(newPrice)) return;
+    // Nothing changed: skip the redundant re-sale (write + full reload)
+    const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
+    if (lot && newPrice === (lot.finalPrice ?? lot.startingPrice)) return;
+    setSubmitting(true);
+    try {
+      await addSale({ enchereId: auction.id, bundleId, participantId: buyerId, finalPrice: newPrice });
+    } catch (e) {
+      // handled by context
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -679,7 +683,8 @@ const AuctionDetail = () => {
                 setTransfering(true);
                 // One atomic backend call: the whole list is replaced in a single write
                 const result = await apiService.transferParticipants(auction.id, transferTargetId);
-                await loadEncheres();
+                // Reload THIS sale: loadEncheres() would blank participants/bundles in context
+                await loadSpecificEnchere(auction.id);
                 window.alert(`${result.transferred} participant(s) transféré(s).`);
                 setTransferDialogOpen(false);
               } catch (e) {

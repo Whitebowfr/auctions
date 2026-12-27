@@ -50,6 +50,16 @@ describe('Participations API', () => {
     assert.equal(res.body.message, 'Ce client participe déjà à cette enchère');
   });
 
+  it('rejects a duplicate bidder number in the same enchere (409)', async () => {
+    const newcomer = await post('/api/clients', { name: 'Numero en double' });
+    const res = await post(`/api/encheres/${enchereId}/participants`, { clientId: newcomer.body.id, localNumber: 1 });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.message, "Ce numéro d'enchérisseur est déjà utilisé");
+    // The same number in another enchere is fine
+    const other = await post(`/api/encheres/${otherEnchereId}/participants`, { clientId: newcomer.body.id, localNumber: 1 });
+    assert.equal(other.status, 201);
+  });
+
   it('rejects an explicit participation id that is already taken (409)', async () => {
     const parts = await api(`/api/encheres/${enchereId}/participants`);
     const usedId = parts.body[0].id;

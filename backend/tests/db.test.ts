@@ -53,7 +53,7 @@ describe('db module', () => {
     } as any);
     assert.equal(lot.enchereId, 1);
     assert.equal(lot.startingPrice, 75);
-    assert.equal(lot.soldPrice, 120);
+    assert.equal(lot.finalPrice, 120);
     assert.equal(lot.number, '9bis');
   });
 

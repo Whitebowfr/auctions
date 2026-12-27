@@ -124,16 +124,26 @@ const ClientsDirectory = () => {
     // processBulkImport falls back to synthetic names; keep only rows that start with a real name
     const parsed = processBulkImport(rows.join('\n'))
       .filter((_, i) => rows[i].split(';')[0].trim() !== '');
+    let failed = 0;
     for (const p of parsed) {
-      await addOrUpdateClient({
-        name: p.client.name,
-        email: p.client.email,
-        phone: p.client.phone,
-        address: p.client.address
-      });
+      try {
+        await addOrUpdateClient({
+          name: p.client.name,
+          email: p.client.email,
+          phone: p.client.phone,
+          address: p.client.address
+        });
+      } catch {
+        // error already recorded in context; keep importing the remaining lines
+        failed++;
+      }
     }
-    setBulkText('');
-    setImportDialogOpen(false);
+    if (failed > 0) {
+      window.alert(`${parsed.length - failed} acheteur(s) importé(s), ${failed} en échec (nom déjà utilisé ?). Le texte reste dans la zone.`);
+    } else {
+      setBulkText('');
+      setImportDialogOpen(false);
+    }
     loadSummaries();
   };
 

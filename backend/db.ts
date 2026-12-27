@@ -34,7 +34,6 @@ type LotRow = Lot & {
   description?: string;
   category?: string;
   notes?: string;
-  soldPrice?: number | null;
   image_url?: string;
 };
 
@@ -141,7 +140,6 @@ const normalizeLot = (lot: any): LotRow => {
     description: lot?.description,
     category: lot?.category,
     notes: lot?.notes,
-    soldPrice: getValue(lot, 'soldPrice', 'sold_price') != null ? toNumber(getValue(lot, 'soldPrice', 'sold_price')) : undefined,
     image_url: lot?.image_url
   };
 };

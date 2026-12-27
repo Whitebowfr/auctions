@@ -34,8 +34,7 @@ export const createLot = (req: Request<{ enchereId: number }>, res: Response<any
     name,
     number: number || null,
     startingPrice: startingPrice != null ? Number(startingPrice) : null,
-    soldToId: null,
-    soldPrice: null
+    soldToId: null
   });
   res.status(201).json(record);
 };
@@ -84,9 +83,7 @@ export const markLotAsSold = (req: Request<{ id: number }>, res: Response<any>) 
   const participation = db.getAll('participation').find(p => p.enchereId === lot.enchereId && p.client?.id === Number(clientId));
   if (!participation) return res.status(400).json({ message: "Le participant n'est pas inscrit à cette enchère" });
 
-  // finalPrice must be written too: normalizeLot prefers it over soldPrice,
-  // so a re-sale would otherwise keep the previous adjudication price
-  const updated = db.update('lots', id, { soldToId: Number(clientId), soldPrice: price, finalPrice: price });
+  const updated = db.update('lots', id, { soldToId: Number(clientId), finalPrice: price });
   const client = db.getById('clients', clientId);
   if (updated) updated.soldTo = client;
   res.json(updated);

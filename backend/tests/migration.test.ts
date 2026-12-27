@@ -36,7 +36,7 @@ describe('legacy v1 adoption and migration', () => {
     const lot = loaded.lots[0];
     assert.equal(lot.enchereId, 1, 'enchere_id -> enchereId');
     assert.equal(lot.startingPrice, 120, 'starting_price -> startingPrice');
-    assert.equal(lot.soldPrice, 200, 'sold_price -> soldPrice');
+    assert.equal(lot.finalPrice, 200, 'sold_price -> finalPrice');
     assert.equal(lot.soldToId, 1, 'sold_to -> soldToId');
     assert.equal(lot.number, '9bis');
 

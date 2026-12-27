@@ -117,7 +117,6 @@ describe('Lots API', () => {
       assert.equal(res.status, 200);
       assert.equal(res.body.soldToId, clientId);
       assert.equal(res.body.finalPrice, 250);
-      assert.equal(res.body.soldPrice, 250);
       assert.equal(res.body.soldTo.id, clientId); // embedded client for convenience
     });
 
