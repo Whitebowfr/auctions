@@ -18,7 +18,7 @@ const PORT = Number(process.env.PORT) || 8080;
 // read or write the unauthenticated API.
 app.use(cors({ origin: ['http://localhost:3000', 'http://127.0.0.1:3000'] }));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// No express.urlencoded: a JSON-only API must not accept cross-site form posts (simple requests bypass CORS)
 
 // Note: image/file upload features are disabled in the lightweight JSON backend
 
