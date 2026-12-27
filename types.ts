@@ -47,7 +47,20 @@ export interface Participation {
   enchereId: number;
   id: number;
   localNumber: number;
+  notes?: string;
   paid: PaymentStatus;
+  /** Original row id, preserved across sale transfers (backend may return it). */
+  participationId?: number;
+}
+
+/** Per-client stats computed by GET /api/clients/summary. */
+export interface ClientSummary {
+  clientId: number;
+  participationCount: number;
+  purchaseCount: number;
+  totalSpent: number;
+  participations: { enchereId: number; localNumber: number }[];
+  purchases: Lot[];
 }
 
 
