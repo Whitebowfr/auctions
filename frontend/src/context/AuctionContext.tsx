@@ -16,6 +16,9 @@ export type AuctionContextValue = {
   clients: Client[];
   loading: boolean;
   error: string | null;
+  /** Last success notification (new object identity per call so repeats re-trigger the snackbar). */
+  notice: { text: string; nonce: number } | null;
+  notifySuccess: (text: string) => void;
   loadEncheres: () => Promise<void>;
   loadSpecificEnchere: (id: number) => Promise<void>;
   addEnchere: (enchereData: Partial<Enchere>) => Promise<Enchere | void>;
@@ -66,6 +69,8 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; nonce: number } | null>(null);
+  const notifySuccess = (text: string) => setNotice(prev => ({ text, nonce: (prev?.nonce ?? 0) + 1 }));
   const handleError = (error: unknown, context = '') => {
     console.error(`${context}:`, error);
     setError(error instanceof Error ? error.message : 'An error occurred');
@@ -303,6 +308,8 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       clients,
       loading,
       error,
+      notice,
+      notifySuccess,
 
       // New API-based methods
       loadEncheres,

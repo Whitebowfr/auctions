@@ -49,7 +49,7 @@ const AuctionDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading } = useAuction();
+  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading, notifySuccess } = useAuction();
   const auction = encheres.find((a: Enchere) => a.id === parseInt(id!));
 
   // Determine initial tab from query param (?tab=participants) or default to 0 (Lots)
@@ -323,6 +323,7 @@ const AuctionDetail = () => {
         try {
           await apiService.unsellBundle(bundleId);
           await loadSpecificEnchere(auction.id);
+          notifySuccess('Adjudication retirée.');
         } catch (e) {
           // handled by context
         } finally {
@@ -712,7 +713,7 @@ const AuctionDetail = () => {
                 const result = await apiService.transferParticipants(auction.id, transferTargetId);
                 // Reload THIS sale: loadEncheres() would blank participants/bundles in context
                 await loadSpecificEnchere(auction.id);
-                window.alert(`${result.transferred} participant(s) transféré(s).`);
+                notifySuccess(`${result.transferred} participant(s) transféré(s).`);
                 setTransferDialogOpen(false);
               } catch (e) {
                 console.error('Transfer failed', e);

@@ -12,6 +12,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import ClientsDirectory from './pages/clients/ClientsDirectory.tsx';
 import ClientDetail from './pages/clients/ClientDetail.tsx';
 import ErrorSnackbar from './components/common/ErrorSnackbar.tsx';
+import SuccessSnackbar from './components/common/SuccessSnackbar.tsx';
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
               </Routes>
             </Container>
             <ErrorSnackbar />
+            <SuccessSnackbar />
           </Router>
         </AuctionProvider>
       </LocalizationProvider>

@@ -41,7 +41,7 @@ import { Client, ClientSummary } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
   const navigate = useNavigate();
-  const { clients: globalParticipants, addOrUpdateClient, deleteClient, loading } = useAuction();
+  const { clients: globalParticipants, addOrUpdateClient, deleteClient, loading, notifySuccess } = useAuction();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
@@ -146,6 +146,7 @@ const ClientsDirectory = () => {
     if (failed > 0) {
       window.alert(`${parsed.length - failed} acheteur(s) importé(s), ${failed} en échec (nom déjà utilisé ?). Le texte reste dans la zone.`);
     } else {
+      notifySuccess(`${parsed.length} acheteur(s) importé(s).`);
       setBulkText('');
       setImportDialogOpen(false);
     }
