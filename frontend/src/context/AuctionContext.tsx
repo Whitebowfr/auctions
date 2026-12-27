@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../types';
+import { Client, Enchere, Lot, Participation, Sale, UnfinishedClient } from '../../../types';
 import { apiService } from '../services/api.ts';
 
-type Sale = {
+type SaleInput = {
   enchereId: number;
   bundleId: number;
   participantId: number;
@@ -29,7 +29,7 @@ export type AuctionContextValue = {
   addBundle: (enchereId: number, bundleData: Partial<Lot>) => Promise<Lot | void>;
   updateBundle: (bundleData: Lot) => Promise<boolean | void>;
   deleteBundle: (bundleId: number) => Promise<void>;
-  addSale: (saleData: Sale) => Promise<void>;
+  addSale: (saleData: SaleInput) => Promise<void>;
   updateClient: (data: Client) => Promise<void>;
 };
 
@@ -122,7 +122,7 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         participants: normalizedParticipants,
         bundles,
         sales: buildSalesFromBundles(bundles)
-          .map((lot: Lot) => ({
+          .map((lot: Lot): Sale => ({
             id: `sale_${lot.id}`,
             bundleId: lot.id,
             bundleName: lot.name || `Lot #${lot.id}`,
@@ -135,7 +135,7 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
             finalPrice: lot.finalPrice,
             profit: (lot.finalPrice || 0) - (lot.startingPrice || 0)
           })),
-      } as Enchere;
+      };
 
       setEncheres(prev => {
         const exists = prev.some(e => e.id === id);
@@ -217,23 +217,8 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // Always create or update the client first so edits (email, phone, address) are persisted
       const client = await addOrUpdateClient(participantData.client);
 
-      // Use the provided local number, otherwise the next available one
-      const enchere = encheres.find(e => e.id === enchereId);
-      let localNumber: number;
-      if (participantData.localNumber) {
-        localNumber = participantData.localNumber;
-      } else {
-        const usedNumbers = (enchere?.participants || [])
-          .map(p => p.localNumber)
-          .filter((num: number) => !isNaN(num));
-
-        localNumber = 1;
-        while (usedNumbers.includes(localNumber)) {
-          localNumber++;
-        }
-      }
-
-      await apiService.addParticipant(enchereId, client.id, localNumber, participantData.client.notes);
+      // The form always provides a local number; the backend validates uniqueness
+      await apiService.addParticipant(enchereId, client.id, participantData.localNumber, participantData.client.notes);
       await loadSpecificEnchere(enchereId);
     }, { rethrow: true });
   };
@@ -280,7 +265,7 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }, { rethrow: true });
   };
 
-  const addSale = async (saleData: Sale) => {
+  const addSale = async (saleData: SaleInput) => {
     await runOperation('Recording sale', async () => {
       await apiService.sellBundle(
         saleData.bundleId,

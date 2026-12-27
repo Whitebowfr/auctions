@@ -16,6 +16,7 @@ export interface Enchere {
   address?: string;
   bundles?: Lot[];
   participants?: Participation[];
+  sales?: Sale[];
   managementFeeRate?: number;
   participantAmount?: number;
   bundleAmount?: number;
@@ -46,11 +47,25 @@ export interface Participation {
   clientId: number;
   enchereId: number;
   id: number;
-  localNumber: number;
+  localNumber?: number;
   notes?: string;
-  paid: PaymentStatus;
+  /** null = pas de facture émise (distinct de 0 = impayé). */
+  paid: PaymentStatus | null;
   /** Original row id, preserved across sale transfers (backend may return it). */
   participationId?: number;
+}
+
+/** A sold lot, as held in memory by the frontend (Enchere.sales). */
+export interface Sale {
+  id: string;
+  bundleId: number;
+  bundleName: string;
+  participantId?: number;
+  participantName: string;
+  bidderNumber?: string | number;
+  startingPrice?: number;
+  finalPrice?: number;
+  profit?: number;
 }
 
 /** Per-client stats computed by GET /api/clients/summary. */

@@ -54,7 +54,7 @@ const AuctionManagement = () => {
 
   // ── Closing report dialog state ───────────────────────────────────────────
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [reportEnchere, setReportEnchere] = useState<(Enchere & { sales?: any[] }) | null>(null);
+  const [reportEnchere, setReportEnchere] = useState<Enchere | null>(null);
   const [reportOptions, setReportOptions] = useState({
     bodyText: '',
     address: '',
@@ -63,7 +63,7 @@ const AuctionManagement = () => {
     agissantEnVertu: `D'un jugement rendu par le Tribunal de commerce d'AGEN en date du 18.09.2024, nous commetant aux fins de procéder à la vente aux enchères publiques de l'actif de la société ci-dessous.`
   });
 
-  const handleOpenReport = (e: MouseEvent, enchere: Enchere & { sales?: any[] }) => {
+  const handleOpenReport = (e: MouseEvent, enchere: Enchere) => {
     e.stopPropagation();
     setReportEnchere(enchere);
     setReportOptions(prev => ({
