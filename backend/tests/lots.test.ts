@@ -121,6 +121,27 @@ describe('Lots API', () => {
       assert.equal(res.body.finalPrice, 300, 'finalPrice must not keep the previous sale price');
       assert.equal((await api(`/api/lots/${lot.body.id}`)).body.finalPrice, 300);
     });
+
+    it('unsells a lot: buyer and price are cleared and the lot becomes deletable', async () => {
+      const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Lot déadjugé', starting_price: 100, number: '55' });
+      await post(`/api/lots/${lot.body.id}/sell`, { clientId, soldPrice: 250 });
+
+      const res = await post(`/api/lots/${lot.body.id}/unsell`, {});
+      assert.equal(res.status, 200);
+      // soldToId comes back absent (normalize's ?? drops the null), not null
+      assert.equal(res.body.soldToId == null, true);
+      assert.equal(res.body.finalPrice, undefined);
+      assert.equal(res.body.soldTo, undefined, 'the embedded buyer must be gone');
+
+      // The sale was a correction mistake: the lot is no longer protected from deletion
+      assert.equal((await del(`/api/lots/${lot.body.id}`)).status, 200);
+    });
+
+    it('refuses to unsell a lot that was never sold (400) or does not exist (404)', async () => {
+      const lot = await post(`/api/encheres/${enchereId}/lots`, { name: 'Jamais adjugé', starting_price: 10, number: '56' });
+      assert.equal((await post(`/api/lots/${lot.body.id}/unsell`, {})).status, 400);
+      assert.equal((await post(`/api/lots/999999/unsell`, {})).status, 404);
+    });
   });
 
   it('deletes a lot (200) and it disappears', async () => {

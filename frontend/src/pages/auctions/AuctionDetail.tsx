@@ -309,11 +309,25 @@ const AuctionDetail = () => {
   };
 
   const handleBuyerSelect = async (bundleId: number, participant: Participation | null) => {
-    // Clearing the select must not erase a recorded sale: keep what the DB says
-    if (!participant) return;
+    const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
+    // Clearing the select on a sold lot means unsell it (the controlled value
+    // would otherwise snap back to the database on blur)
+    if (!participant) {
+      if (lot?.soldToId != null && window.confirm('Retirer l’adjudication de ce lot ?')) {
+        setSubmitting(true);
+        try {
+          await apiService.unsellBundle(bundleId);
+          await loadSpecificEnchere(auction.id);
+        } catch (e) {
+          // handled by context
+        } finally {
+          setSubmitting(false);
+        }
+      }
+      return;
+    }
     const participantId = participant.client!.id;
     // Re-adjuging to another buyer overwrites the previous sale: always confirm
-    const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
     if (participantId && lot?.soldToId != null && lot.soldToId !== participantId
       && !window.confirm("Ce lot est déjà adjugé à un autre acheteur. Remplacer l'adjudication ?")) {
       return;

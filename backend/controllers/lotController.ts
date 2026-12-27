@@ -82,3 +82,14 @@ export const markLotAsSold = (req: Request<{ id: number }>, res: Response<any>) 
   if (updated) updated.soldTo = client;
   res.json(updated);
 };
+
+/** Clears a recorded sale (correction workflow: the buyer select was cleared by mistake). */
+export const unmarkLotAsSold = (req: Request<{ id: number }>, res: Response<any>) => {
+  const { id } = req.params;
+  const lot = db.getById('lots', id);
+  if (!lot) return res.status(404).json({ message: 'Lot introuvable' });
+  if (lot.soldToId == null) return res.status(400).json({ message: 'Ce lot n’est pas adjugé' });
+
+  const updated = db.update('lots', id, { soldToId: null, finalPrice: null });
+  res.json(updated);
+};

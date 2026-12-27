@@ -115,6 +115,11 @@ class ApiService {
     });
   }
 
+  /** Clears a recorded sale (the buyer select was cleared on a sold lot). */
+  async unsellBundle(bundleId: number) {
+    return this.request(`/lots/${bundleId}/unsell`, { method: 'POST' });
+  }
+
   async deleteBundle(bundleId: number) {
     return this.request(`/lots/${bundleId}`, {
       method: 'DELETE',

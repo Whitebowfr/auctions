@@ -6,7 +6,8 @@ import {
   createLot,
   updateLot,
   deleteLot,
-  markLotAsSold
+  markLotAsSold,
+  unmarkLotAsSold
 } from '../controllers/lotController.ts';
 
 // GET /api/lots/:id
@@ -14,6 +15,9 @@ router.get('/:id', asyncHandler(getLotById));
 
 // POST /api/lots/:id/sell
 router.post('/:id/sell', asyncHandler(markLotAsSold));
+
+// POST /api/lots/:id/unsell — clear a recorded sale
+router.post('/:id/unsell', asyncHandler(unmarkLotAsSold));
 
 // PUT /api/lots/:id
 router.put('/:id', asyncHandler(updateLot));
