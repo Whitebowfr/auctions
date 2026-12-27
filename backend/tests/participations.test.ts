@@ -193,5 +193,21 @@ describe('Participations API', () => {
       assert.equal((await post(`/api/encheres/${enchereId}/participants/transfer`, { targetEnchereId: 999999 })).status, 404);
       assert.equal((await post('/api/encheres/999999/participants/transfer', { targetEnchereId: 1 })).status, 404);
     });
+
+    it('refuses when a target participant has sold lots (400)', async () => {
+      const target = await post('/api/encheres', { name: 'VENTE CIBLE PROTEGEE', date: '2026-06-26' });
+      const targetId = target.body.id;
+      const buyer = await post('/api/clients', { name: 'Acheteur Cible Protegee' });
+      await post(`/api/encheres/${targetId}/participants`, { clientId: buyer.body.id, localNumber: 1 });
+      const lot = await post(`/api/encheres/${targetId}/lots`, { name: 'Lot protege', startingPrice: 10, number: '1' });
+      assert.equal((await post(`/api/lots/${lot.body.id}/sell`, { clientId: buyer.body.id, soldPrice: 50 })).status, 200);
+
+      const res = await post(`/api/encheres/${enchereId}/participants/transfer`, { targetEnchereId: targetId });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.message, 'Impossible de retirer un participant ayant des lots adjugés');
+      // target list untouched
+      const parts = await api(`/api/encheres/${targetId}/participants`);
+      assert.ok(parts.body.some((p: any) => p.client?.id === buyer.body.id), 'guarded participant is still there');
+    });
   });
 });

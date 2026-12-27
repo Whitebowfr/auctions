@@ -110,6 +110,13 @@ export const transferParticipants = (req: Request<TransferParams>, res: Response
 
   // One load/write: either every participant is copied, or nothing changes
   const data = db.loadData();
+
+  // Same guard as removeParticipant: never drop target participants who own sold lots
+  const targetBuyerIds = new Set(data.participation.filter(p => p.enchereId === targetId).map(p => p.client?.id));
+  if (data.lots.some(l => l.enchereId === targetId && targetBuyerIds.has(l.soldToId))) {
+    return res.status(400).json({ message: 'Impossible de retirer un participant ayant des lots adjugés' } satisfies ApiError);
+  }
+
   const source = data.participation.filter(p => p.enchereId === sourceId);
   data.participation = data.participation.filter(p => p.enchereId !== targetId);
   const nextId = data.participation.reduce((max, p) => Math.max(max, p.id || 0), 0);
