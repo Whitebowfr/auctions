@@ -287,12 +287,19 @@ const AuctionDetail = () => {
     const buyerId = bundleBuyers[bundleId];
     const price = bundlePrices[bundleId];
     const newPrice = parseFloat(price);
-    if (!buyerId || !Number.isFinite(newPrice)) return;
-    // Nothing changed: skip the redundant re-sale (write + full reload)
+    if (!Number.isFinite(newPrice)) return;
     const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
-    if (lot && newPrice === (lot.finalPrice ?? lot.startingPrice)) return;
+    if (!lot) return;
     setSubmitting(true);
     try {
+      if (!buyerId) {
+        // Unsold lot: persist the edited starting price, don't drop the edit
+        if (newPrice === lot.startingPrice) return;
+        await updateBundle({ ...lot, startingPrice: newPrice });
+        return;
+      }
+      // Nothing changed: skip the redundant re-sale (write + full reload)
+      if (newPrice === (lot.finalPrice ?? lot.startingPrice)) return;
       await addSale({ enchereId: auction.id, bundleId, participantId: buyerId, finalPrice: newPrice });
     } catch (e) {
       // handled by context
