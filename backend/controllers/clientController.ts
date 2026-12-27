@@ -52,7 +52,7 @@ export const createClient = (req: Request, res: Response<Client | ApiError>) => 
   const { name, email, phone, address, notes } = req.body;
   if (!name) return res.status(400).json({ message: 'Le nom est requis' });
 
-  const existing = db.getAll('clients').find(c => (c.name || '').toLowerCase() === (name || '').toLowerCase());
+  const existing = db.getAll('clients').find(c => (c.name || '').trim().toLowerCase() === (name || '').trim().toLowerCase());
   if (existing) return res.status(409).json({ message: 'Un client porte déjà ce nom' });
 
   const record = db.insert('clients', { name, email, phone: phone || '', address: address || '', notes });
@@ -71,7 +71,7 @@ export const updateClient = (req: Request<{ id: number }>, res: Response<Client 
   if (!existing) return res.status(404).json({ message: 'Client introuvable' });
 
   // Same uniqueness rule as createClient, excluding the client itself
-  const duplicate = db.getAll('clients').find(c => c.id !== Number(id) && (c.name || '').toLowerCase() === (name || '').toLowerCase());
+  const duplicate = db.getAll('clients').find(c => c.id !== Number(id) && (c.name || '').trim().toLowerCase() === (name || '').trim().toLowerCase());
   if (duplicate) return res.status(409).json({ message: 'Un client porte déjà ce nom' });
 
   const updated = db.update('clients', id, { name, email: email || '', phone: phone || '', address: address || '', notes });

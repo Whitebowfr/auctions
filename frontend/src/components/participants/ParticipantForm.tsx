@@ -72,7 +72,8 @@ const ParticipantForm = ({
     if (!participantForm.localNumber || participantForm.localNumber < 1) {
       handleFormChange('localNumber', String(nextNumber));
     }
-  }, [auctionParticipants, participantForm.localNumber, handleFormChange]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auctionParticipants, participantForm.localNumber]);
 
   // Validate bidder number
   const validateBidderNumber = (value: string) => {

@@ -65,7 +65,7 @@ export const updateEnchere = (req: Request<{ id: number }>, res: Response<Encher
   res.json(updated as Enchere);
 };
 
-export const deleteEnchere = (req: Request<{ id: number }>, res: Response<ApiError>) => {
+export const deleteEnchere = (req: Request<{ id: number }>, res: Response<{ message: string } | ApiError>) => {
   const { id } = req.params;
   // One load/write: dropping the enchere and its lots/participations atomically
   const data = db.loadData();
