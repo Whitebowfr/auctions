@@ -25,7 +25,7 @@ export type AuctionContextValue = {
   addOrUpdateClient: (clientData: UnfinishedClient) => Promise<Client>;
   deleteClient: (clientId: number) => Promise<void>;
   addParticipant: (enchereId: number, participantData: { client: UnfinishedClient; localNumber?: number }) => Promise<void>;
-  deleteParticipant: (enchereId: number, participantId: number) => Promise<void>;
+  deleteParticipant: (enchereId: number, clientId: number) => Promise<void>;
   addBundle: (enchereId: number, bundleData: Partial<Lot>) => Promise<Lot | void>;
   updateBundle: (bundleData: Lot) => Promise<boolean | void>;
   deleteBundle: (bundleId: number) => Promise<void>;
@@ -240,9 +240,9 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }, { rethrow: true });
   };
 
-  const deleteParticipant = async (enchereId: number, participantId: number) => {
+  const deleteParticipant = async (enchereId: number, clientId: number) => {
     await runOperation('Deleting participant', async () => {
-      await apiService.removeParticipant(enchereId, participantId);
+      await apiService.removeParticipant(enchereId, clientId);
       await loadSpecificEnchere(enchereId);
     }, { rethrow: true });
   };
