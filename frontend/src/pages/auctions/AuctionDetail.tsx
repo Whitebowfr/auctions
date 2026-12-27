@@ -390,7 +390,7 @@ const AuctionDetail = () => {
                           type="number"
                           size="small"
                           placeholder={''}
-                          value={b.finalPrice ?? b.startingPrice ?? ''}
+                          value={bundlePrices[b.id] ?? b.finalPrice ?? b.startingPrice ?? ''}
                           onChange={(e) => handlePriceChange(b.id, e.target.value)}
                           onBlur={() => handlePriceBlur(b.id)}
                         />
