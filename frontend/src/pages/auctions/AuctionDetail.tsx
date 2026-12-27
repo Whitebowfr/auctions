@@ -302,7 +302,9 @@ const AuctionDetail = () => {
   };
 
   const handleBuyerSelect = async (bundleId: number, participant: Participation | null) => {
-    const participantId = participant?.client?.id ?? null;
+    // Clearing the select must not erase a recorded sale: keep what the DB says
+    if (!participant) return;
+    const participantId = participant.client!.id;
     // Re-adjuging to another buyer overwrites the previous sale: always confirm
     const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
     if (participantId && lot?.soldToId != null && lot.soldToId !== participantId
