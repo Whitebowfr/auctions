@@ -63,6 +63,21 @@ describe('Encheres API', () => {
     await del(`/api/encheres/${enchere.body.id}`);
   });
 
+  it('REGRESSION: detail carries the same counters as the list (home cards showed undefined)', async () => {
+    const enchere = await post('/api/encheres', { name: 'VENTE COMPTEURS DETAIL', date: '2026-07-17' });
+    const client = await post('/api/clients', { name: 'Compteur Detail Client' });
+    await post(`/api/encheres/${enchere.body.id}/participants`, { clientId: client.body.id, localNumber: 1 });
+    await post(`/api/encheres/${enchere.body.id}/lots`, { name: 'Lot compté', starting_price: 5, number: '1' });
+
+    const res = await api(`/api/encheres/${enchere.body.id}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.participantAmount, 1);
+    assert.equal(res.body.bundleAmount, 1);
+
+    await del(`/api/clients/${client.body.id}`);
+    await del(`/api/encheres/${enchere.body.id}`);
+  });
+
   it('REGRESSION: detail attaches the buyer (soldTo) to sold lots', async () => {
     const enchere = await post('/api/encheres', { name: 'VENTE SOLDTO', date: '2026-07-16' });
     const client = await post('/api/clients', { name: 'Adjudicataire SoldTo' });

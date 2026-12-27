@@ -35,6 +35,12 @@ export const getEnchereById = (req: Request<{ id: number }>, res: Response<Enche
   enchere.bundles = sortLotsByNumber(db.getAll('lots').filter(l => l.enchereId === Number(id)))
     .map(lot => lot.soldToId != null ? { ...lot, soldTo: db.getById('clients', lot.soldToId) } : lot);
 
+  // Same counters as the list endpoint: the frontend replaces the list entry
+  // with this enriched object, so it must carry them too (home cards showed
+  // "undefined Participants/Lots" for sales visited in-session)
+  enchere.participantAmount = db.getAll('participation').filter(p => p.enchereId === enchere.id).length;
+  enchere.bundleAmount = enchere.bundles.length;
+
   res.json(enchere);
 };
 
