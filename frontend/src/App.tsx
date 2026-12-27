@@ -11,6 +11,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import ClientsDirectory from './pages/clients/ClientsDirectory.tsx';
 import ClientDetail from './pages/clients/ClientDetail.tsx';
+import ErrorSnackbar from './components/common/ErrorSnackbar.tsx';
 
 function App() {
   return (
@@ -35,6 +36,7 @@ function App() {
                 <Route path="/clients/:id" element={<ClientDetail />} />
               </Routes>
             </Container>
+            <ErrorSnackbar />
           </Router>
         </AuctionProvider>
       </LocalizationProvider>
