@@ -16,7 +16,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import BillCustomizationDialog from '../../components/participants/BillCustomizationDialog.tsx';
 import EmptyState from '../../components/common/EmptyState.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
@@ -30,6 +30,7 @@ import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
   const { auctionId, participantId } = useParams();
+  const navigate = useNavigate();
   const { encheres, loadSpecificEnchere, notify } = useAuction();
 
   const auction = encheres.find(a => a.id === parseInt(auctionId!));
@@ -133,6 +134,16 @@ const ParticipantDetail = () => {
       <PageHeader
         backTo={`/auction/${auction.id}?tab=participants`}
         backLabel="Retourner à la liste des participants"
+        actions={
+          <Button
+            variant="outlined"
+            color="primary"
+            onClick={() => navigate(`/clients/${participant.client!.id}`)}
+            sx={{ textTransform: 'none' }}
+          >
+            Fiche client globale
+          </Button>
+        }
       />
 
       <Box className={styles.header}>

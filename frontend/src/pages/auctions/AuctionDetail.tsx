@@ -4,6 +4,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import CircularProgress from '@mui/material/CircularProgress';
 import EditIcon from '@mui/icons-material/Edit';
+import GroupsIcon from '@mui/icons-material/Groups';
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import {
   Autocomplete,
   Box,
@@ -39,6 +41,7 @@ import PaymentStatusChip from '../../components/PaymentStatusChip.tsx';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
+import ClosingReportDialog from '../../components/auctions/ClosingReportDialog.tsx';
 import { apiService } from '../../services/api.ts';
 import { computeBillTotals, formatCurrency } from '../../utils/formatters.ts';
 import styles from './AuctionDetail.module.css';
@@ -51,7 +54,7 @@ const AuctionDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading, notify, confirm } = useAuction();
+  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading, notify, confirm, deleteEnchere } = useAuction();
   const auction = encheres.find((a: Enchere) => a.id === parseInt(id!));
 
   // Determine initial tab from query param (?tab=participants) or default to 0 (Lots)
@@ -102,6 +105,15 @@ const AuctionDetail = () => {
   useEffect(() => () => window.clearTimeout(saveHintTimer.current), []);
 
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
+  const handleDeleteSale = async () => {
+    if (!auction) return;
+    if (await confirm('Supprimer cette vente et toutes les données associées ?')) {
+      await deleteEnchere(auction.id);
+      navigate('/auctions');
+    }
+  };
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   const [transfering, setTransfering] = useState(false);
 
@@ -387,7 +399,22 @@ const AuctionDetail = () => {
       {saveHint && (
         <Box className={styles.saveHint} role="status">Enregistré</Box>
       )}
-      <PageHeader backTo="/" backLabel="Retour aux ventes" title={auction.name} />
+      <PageHeader
+        backTo="/" backLabel="Retour aux ventes" title={auction.name}
+        actions={
+          <>
+            <Button size="small" variant="outlined" color="secondary" startIcon={<PictureAsPdfIcon />} onClick={() => setReportDialogOpen(true)} sx={{ textTransform: 'none' }}>
+              PV de vente
+            </Button>
+            <Button size="small" variant="outlined" color="secondary" startIcon={<GroupsIcon />} onClick={() => setTransferDialogOpen(true)} sx={{ textTransform: 'none' }}>
+              Dupliquer les participants
+            </Button>
+            <Button size="small" variant="outlined" color="error" startIcon={<DeleteIcon />} onClick={handleDeleteSale} sx={{ textTransform: 'none' }}>
+              Supprimer
+            </Button>
+          </>
+        }
+      />
 
       <Paper className={styles.tabsContainer} sx={{ p: 1 }}>
         <Tabs value={tabIndex} onChange={handleTabChange}>
@@ -395,6 +422,17 @@ const AuctionDetail = () => {
           <Tab label="Participants" />
         </Tabs>
       </Paper>
+
+      {tabIndex === 0 && (
+        <Box sx={{ display: 'flex', gap: 3, mb: 1, px: 0.5, flexWrap: 'wrap' }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {(auction.bundles ?? []).filter(b => b.soldToId != null).length} sur {(auction.bundles ?? []).length} lots adjugés
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Total adjugé : {formatCurrency((auction.bundles ?? []).filter(b => b.soldToId != null).reduce((s, b) => s + (b.finalPrice || 0), 0))}
+          </Typography>
+        </Box>
+      )}
 
       {tabIndex === 0 && (
         <TableContainer component={Paper} className={tableStyles.tableContainer} sx={{ marginTop: 0 }}>
@@ -593,7 +631,10 @@ const AuctionDetail = () => {
       {tabIndex === 1 && (
         <Paper sx={{ p: 2 }}>
           <Box sx={{ mb: 2 }}>
-            <Typography variant="h6" sx={{ mb: 1 }}>Participants</Typography>
+            <Typography variant="h6" sx={{ mb: 0.5 }}>Participants</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+              Clients inscrits à cette vente.
+            </Typography>
             {/* Inline participant search/add form - Enter will add */}
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
               <Box sx={{ flex: 1 }}>
@@ -623,14 +664,6 @@ const AuctionDetail = () => {
               sx={{ borderRadius: '999px' }}
             >
               {filterNoBuys ? 'Afficher tous' : 'Acheteurs uniquement'}
-            </Button>
-            <Button
-              variant="outlined"
-              size="small"
-              sx={{ borderRadius: '999px' }}
-              onClick={() => setTransferDialogOpen(true)}
-            >
-              Dupliquer les participants
             </Button>
           </Box>
 
@@ -767,6 +800,11 @@ const AuctionDetail = () => {
         </DialogActions>
       </Dialog>
 
+      <ClosingReportDialog
+        enchere={auction}
+        open={reportDialogOpen}
+        onClose={() => setReportDialogOpen(false)}
+      />
     </Box>
   );
 };

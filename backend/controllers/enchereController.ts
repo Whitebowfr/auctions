@@ -15,6 +15,9 @@ export const getEncheresList = (_: any, res: Response<any[]>) => {
   encheres.forEach(enchere => {
     enchere.participantAmount = participations.filter(p => p.enchereId === enchere.id).length;
     enchere.bundleAmount = lots.filter(l => l.enchereId === enchere.id).length;
+    enchere.totalSold = lots
+      .filter(l => l.enchereId === enchere.id && l.finalPrice != null)
+      .reduce((sum, l) => sum + (l.finalPrice || 0), 0);
   });
   encheres.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   res.json(encheres);

@@ -74,7 +74,8 @@ const ClientsDirectory = () => {
     (client.phone && client.phone.includes(searchTerm))
   );
 
-  // Attach server-computed participation statistics
+  // Attach server-computed participation statistics, then surface repeat buyers
+  // first (most participations, then most spent), alphabetical as tie-break
   const clientStats = filteredClients.map(client => {
     const summary = summaries.find(s => s.clientId === client.id);
     return {
@@ -83,7 +84,11 @@ const ClientsDirectory = () => {
       purchaseCount: summary?.purchaseCount ?? 0,
       totalSpent: summary?.totalSpent ?? 0
     };
-  });
+  }).sort((a, b) =>
+    b.participationCount - a.participationCount ||
+    b.totalSpent - a.totalSpent ||
+    a.name.localeCompare(b.name)
+  );
 
   // Pagination
   const paginatedClients = clientStats.slice(

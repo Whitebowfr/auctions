@@ -20,6 +20,8 @@ export interface Enchere {
   managementFeeRate?: number;
   participantAmount?: number;
   bundleAmount?: number;
+  /** Sum of hammer prices of sold lots (list endpoint, for past-sale cards). */
+  totalSold?: number;
 }
 
 export interface Client {
