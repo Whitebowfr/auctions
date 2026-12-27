@@ -182,6 +182,10 @@ describe('Participations API', () => {
       // A source participant carrying notes, to prove notes travel with the transfer
       const vip = await post('/api/clients', { name: 'VIP Transfert' });
       await post(`/api/encheres/${enchereId}/participants`, { clientId: vip.body.id, localNumber: 99, notes: 'Très VIP' });
+      // A source participant with a payment status, to prove it does NOT travel
+      const payer = await post('/api/clients', { name: 'Payeur Transfert' });
+      const payerPart = await post(`/api/encheres/${enchereId}/participants`, { clientId: payer.body.id, localNumber: 98 });
+      await patch(`/api/participation/${payerPart.body.id}/payment`, { paid: 2 });
 
       // Target starts with a participant who must be replaced
       const old = await post('/api/clients', { name: 'Vieux Participant Cible' });
@@ -197,6 +201,7 @@ describe('Participations API', () => {
       assert.ok(!targetParts.some((p: any) => p.client?.id === old.body.id), 'old target participants are replaced');
       assert.ok(targetParts.every((p: any) => sourceParts.some((s: any) => s.client?.id === p.client?.id && s.localNumber === p.localNumber)), 'clients and local numbers carried over');
       assert.ok(targetParts.some((p: any) => p.notes === 'Très VIP'), 'notes carried over');
+      assert.ok(targetParts.every((p: any) => p.paid === 0), 'payment status is reset to unpaid on the copy');
       // Source untouched
       assert.equal((await api(`/api/encheres/${enchereId}/participants`)).body.length, sourceParts.length);
     });

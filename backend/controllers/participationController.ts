@@ -113,7 +113,8 @@ export const transferParticipants = (req: Request<TransferParams>, res: Response
   data.participation = data.participation.filter(p => p.enchereId !== targetId);
   const nextId = data.participation.reduce((max, p) => Math.max(max, p.id || 0), 0);
   source.forEach((p, i) => {
-    data.participation.push({ ...p, id: nextId + 1 + i, enchereId: targetId, participationId: undefined });
+    // Payment status belongs to the source sale's bills: the copy starts unpaid
+    data.participation.push({ ...p, id: nextId + 1 + i, enchereId: targetId, paid: PaymentStatus.Unpaid, participationId: undefined });
   });
   db.saveData(data);
 
