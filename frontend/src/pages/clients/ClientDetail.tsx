@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
   Typography,
@@ -42,12 +42,15 @@ import tableStyles from '../../components/ModernTable.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
 import styles from './ClientDetail.module.css';
 import { formatCurrency, formatAsPhoneNumber, validatePhoneNumber, formatDate } from '../../utils/formatters.ts';
+import { apiService } from '../../services/api.ts';
+import { ClientSummary } from '../../../../types.ts';
 
 const ClientDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { clients: globalParticipants, encheres, updateClient, loading } = useAuction();
   const [tabValue, setTabValue] = useState(0);
+  const [summary, setSummary] = useState<ClientSummary | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: '',
@@ -58,6 +61,15 @@ const ClientDetail = () => {
   });
 
   const client = globalParticipants.find(c => c.id === parseInt(id!));
+
+  // Participations and purchases come from the server: the auction list in context
+  // carries no participants or lots.
+  useEffect(() => {
+    if (!id) return;
+    apiService.getClientSummary()
+      .then(list => setSummary(list.find(s => s.clientId === parseInt(id!)) ?? null))
+      .catch(() => {});
+  }, [id]);
 
   if (!client && loading) {
     return (
@@ -84,26 +96,21 @@ const ClientDetail = () => {
     );
   }
 
-  // Find all encheres where this client participated
-  const participatedencheres = encheres.filter(auction =>
-    (auction.participants ?? []).some(p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase())
-  );
+  // Auctions this client took part in, joined with the (always loaded) auction list for names/dates
+  const participations = (summary?.participations ?? [])
+    .map(p => ({
+      ...p,
+      auction: encheres.find(e => e.id === p.enchereId),
+      purchasesCount: (summary?.purchases ?? []).filter(l => l.enchereId === p.enchereId).length
+    }))
+    .filter(p => p.auction);
 
-  // Find all purchases made by this client across all encheres
-  const clientPurchases = encheres.flatMap(auction => {
-    const participant = (auction.participants ?? []).find(
-      p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase()
-    );
-
-    if (!participant) return [];
-
-    return (auction.bundles ?? [])
-      .filter(lot => lot.soldTo?.id === participant.client?.id)
-  });
+  // All purchases made by this client across all encheres
+  const clientPurchases = summary?.purchases ?? [];
 
   // Calculate client statistics
-  const totalPurchases = clientPurchases.length;
-  const totalSpent = clientPurchases.reduce((sum, purchase) => sum + (purchase.finalPrice || 0), 0);
+  const totalPurchases = summary?.purchaseCount ?? 0;
+  const totalSpent = summary?.totalSpent ?? 0;
 
   const handleTabChange = (_: any, newValue: number) => {
     setTabValue(newValue);
@@ -205,7 +212,7 @@ const ClientDetail = () => {
               </Typography>
 
               <Box className={styles.statsGrid}>
-                <StatCard value={participatedencheres.length} label="Ventes participées" />
+                <StatCard value={participations.length} label="Ventes participées" />
                 <StatCard value={totalPurchases} label="Lots adjugés" />
                 <StatCard value={formatCurrency(totalSpent)} label="Total adjudications" />
               </Box>
@@ -258,52 +265,42 @@ const ClientDetail = () => {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {participatedencheres.length > 0 ? (
-                        participatedencheres.map(auction => {
-                          const participant = (auction.participants ?? []).find(
-                            p => (p.client?.email || '').toLowerCase() === (client.email || '').toLowerCase()
-                          );
-
-                          const auctionPurchases = (auction.bundles ?? []).filter(
-                            sale => sale.soldTo?.id === participant?.client?.id
-                          );
-
-                          return (
-                            <TableRow key={auction.id} className={tableStyles.tableRow}>
-                              <TableCell className={tableStyles.tableCell}>
-                                <Typography variant="subtitle2">{auction.name}</Typography>
-                              </TableCell>
-                              <TableCell className={tableStyles.tableCell}>
-                                {formatDate(auction.date)}
-                              </TableCell>
-                              <TableCell className={tableStyles.tableCell}>
-                                <Chip
-                                  label={`#${participant?.localNumber}`}
-                                  size="small"
-                                  className={styles.bidderChip}
-                                />
-                              </TableCell>
-                              <TableCell className={tableStyles.tableCell}>
-                                <Chip
-                                  label={auctionPurchases.length}
-                                  color={auctionPurchases.length > 0 ? "success" : "default"}
-                                  size="small"
-                                  className={styles.countChip}
-                                />
-                              </TableCell>
-                              <TableCell className={tableStyles.tableCell}>
-                                <Button
-                                  variant="outlined"
-                                  size="small"
-                                  onClick={() => handleViewAuction(auction.id)}
-                                  className={styles.viewButton}
-                                >
-                                  Voir la vente
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })
+                      {participations.length > 0 ? (
+                        participations.map(participation => (
+                          <TableRow key={participation.enchereId} className={tableStyles.tableRow}>
+                            <TableCell className={tableStyles.tableCell}>
+                              <Typography variant="subtitle2">{participation.auction!.name}</Typography>
+                            </TableCell>
+                            <TableCell className={tableStyles.tableCell}>
+                              {formatDate(participation.auction!.date)}
+                            </TableCell>
+                            <TableCell className={tableStyles.tableCell}>
+                              <Chip
+                                label={`#${participation.localNumber}`}
+                                size="small"
+                                className={styles.bidderChip}
+                              />
+                            </TableCell>
+                            <TableCell className={tableStyles.tableCell}>
+                              <Chip
+                                label={participation.purchasesCount}
+                                color={participation.purchasesCount > 0 ? "success" : "default"}
+                                size="small"
+                                className={styles.countChip}
+                              />
+                            </TableCell>
+                            <TableCell className={tableStyles.tableCell}>
+                              <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => handleViewAuction(participation.enchereId)}
+                                className={styles.viewButton}
+                              >
+                                Voir la vente
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
                       ) : (
                         <TableRow>
                           <TableCell colSpan={5}>

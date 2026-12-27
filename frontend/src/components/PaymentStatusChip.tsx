@@ -1,4 +1,4 @@
-import { Chip, Tooltip } from '@mui/material';
+import { Chip } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import HideSource from '@mui/icons-material/HideSource';
@@ -7,22 +7,13 @@ import { PaymentStatus } from '../../../types';
 type PaymentStatusChipProps = {
   bought: boolean;
   paid: PaymentStatus;
-  onClick?: () => void;
 }
 
 /**
  * Shows payment status on a lot/bundle row.
  */
-const PaymentStatusChip = ({ bought, paid, onClick }: PaymentStatusChipProps) => {
-  if (!bought) return (<Tooltip title={onClick ? 'Cliquer pour marquer comme non payé' : ''}>
-    <Chip
-      icon={<HideSource />}
-      label="N/A"
-      color="default"
-      size="small"
-      sx={{ cursor: 'default' }}
-    />
-  </Tooltip>)
+const PaymentStatusChip = ({ bought, paid }: PaymentStatusChipProps) => {
+  if (!bought) return <Chip icon={<HideSource />} label="N/A" color="default" size="small" />
 
   let chipText: string;
   switch (paid) {
@@ -34,27 +25,21 @@ const PaymentStatusChip = ({ bought, paid, onClick }: PaymentStatusChipProps) =>
     default: chipText = 'Payé'; break;
   }
   return paid > 0 ? (
-    <Tooltip title={onClick ? 'Cliquer pour marquer comme non payé' : ''}>
-      <Chip
-        icon={<CheckCircleIcon />}
-        label={chipText}
-        color="success"
-        size="small"
-        onClick={onClick}
-        sx={{ cursor: onClick ? 'pointer' : 'default', margin: '10px' }}
-      />
-    </Tooltip>
+    <Chip
+      icon={<CheckCircleIcon />}
+      label={chipText}
+      color="success"
+      size="small"
+      sx={{ margin: '10px' }}
+    />
   ) : (
-    <Tooltip title={onClick ? 'Cliquer pour marquer comme payé' : ''}>
-      <Chip
-        icon={<HourglassEmptyIcon />}
-        label="Non payé"
-        color="warning"
-        size="small"
-        onClick={onClick}
-        sx={{ cursor: onClick ? 'pointer' : 'default', margin: '10px' }}
-      />
-    </Tooltip>
+    <Chip
+      icon={<HourglassEmptyIcon />}
+      label="Non payé"
+      color="warning"
+      size="small"
+      sx={{ margin: '10px' }}
+    />
   );
 };
 

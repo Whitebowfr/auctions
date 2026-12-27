@@ -30,11 +30,14 @@ export type AuctionContextValue = {
   updateBundle: (bundleData: Lot) => Promise<boolean | void>;
   deleteBundle: (bundleId: number) => Promise<void>;
   addSale: (saleData: Sale) => Promise<void>;
-  getClientPurchases: (enchereId: number, clientId: number) => Promise<unknown[]>;
   updateClient: (data: Client) => Promise<void>;
 };
 
 const AuctionContext = createContext<AuctionContextValue | undefined>(undefined);
+
+/** Sales = sold lots only. Regression: `soldTo !== null` let every lot through (undefined !== null). */
+export const buildSalesFromBundles = (bundles: Lot[]) =>
+  bundles.filter((lot: Lot) => lot.soldToId != null);
 
 export const useAuction = () => {
   const context = useContext(AuctionContext);
@@ -118,8 +121,7 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...auctionDetails,
         participants: normalizedParticipants,
         bundles,
-        sales: bundles
-          .filter((lot: Lot) => lot.soldTo !== null || lot.soldToId !== null)
+        sales: buildSalesFromBundles(bundles)
           .map((lot: Lot) => ({
             id: `sale_${lot.id}`,
             bundleId: lot.id,
@@ -156,7 +158,6 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const list = await apiService.getAuctionsList();
       setEncheres(list.map((l: any) => ({
         ...l,
-        managementFeeRate: l.managementFeeRate || 11.9,
         participants: [],
         bundles: [],
         sales: []
@@ -293,13 +294,6 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }, { rethrow: true });
   };
 
-  const getClientPurchases = async (enchereId: number, clientId: number) => {
-    return runOperation('Getting client purchases',
-      () => apiService.getClientPurchases(enchereId, clientId),
-      { manageLoading: false, fallback: [] }
-    );
-  };
-
   // Update a global client (buyers directory / ClientDetail)
   const updateClient = async (data: Client) => {
     await runOperation('Updating client', async () => {
@@ -331,7 +325,6 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       updateBundle,
       deleteBundle,
       addSale,
-      getClientPurchases,
       updateClient,
       deleteClient,
       deleteParticipant

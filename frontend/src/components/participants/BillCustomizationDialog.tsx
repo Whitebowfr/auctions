@@ -22,13 +22,14 @@ import {
 import React, { useState } from 'react';
 import styles from '../ModernDialog.module.css';
 import PaymentSelector from '../PaymentSelector.tsx';
+import { salesOfParticipant } from '../../utils/participantUtils.ts';
 
 type BillCustomizationDialogProps = {
   open: boolean;
   onClose: () => void;
   onGenerate: (customizations: Record<string, any>) => void;
   // Loose shape: callers pass a Participation (client nested under `client`).
-  participant?: { id?: number; client?: { name?: string; email?: string; address?: string; phone?: string } } | null;
+  participant?: { id?: number; paid?: number | null; client?: { id?: number; name?: string; email?: string; address?: string; phone?: string } } | null;
   auction?: { name?: string; sales?: any[]; bundles?: any[] } | null;
 };
 
@@ -42,7 +43,9 @@ const BillCustomizationDialog = ({
   const [customizations, setCustomizations] = useState({
     title: `Facture - ${participant?.client?.name || 'Client'}`,
     includeNotes: false,
-    paid: 0,
+    // Start from the current payment status so regenerating a bill never
+    // silently resets a participant already marked as paid
+    paid: participant?.paid ?? 0,
     footer: `${auction?.name || 'Vente aux enchères'} - Le ${new Date().toLocaleDateString("fr-FR")}`,
     name: participant?.client?.name || '',
     email: participant?.client?.email || '',
@@ -57,7 +60,7 @@ const BillCustomizationDialog = ({
   // Initialize purchases and selection when dialog opens / participant or auction changes
   React.useEffect(() => {
     if (!open || !participant || !auction) return;
-    const participantSales = (auction.sales || []).filter((sale: any) => sale.participantId === participant.id);
+    const participantSales = salesOfParticipant(auction.sales || [], participant);
     // Map to include bundle details if available
     const detailed = participantSales.map((sale: any) => ({ ...sale, bundle: (auction.bundles || []).find((b: any) => b.id === sale.bundleId) }));
     setPurchases(detailed);

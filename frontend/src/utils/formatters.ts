@@ -6,13 +6,6 @@ export const formatDate = (dateString: string | undefined) => {
   return new Date(dateString ?? '').toLocaleDateString("fr-FR");
 };
 
-export const formatProfit = (startingPrice: number, finalPrice: number) => {
-  const profit = finalPrice - startingPrice;
-  return profit >= 0 ?
-    `+${formatCurrency(profit)}` :
-    `${formatCurrency(profit)}`;
-};
-
 export const formatAsPhoneNumber = (text: string) => {
   text = text.replaceAll(' ', '')
   if (text.length < 4) return text
@@ -32,3 +25,22 @@ export const validatePhoneNumber = (text: string) => {
   }
   return "Numéro invalide"
 }
+
+/**
+ * Bill arithmetic. Adjudication prices are TTC (included TVA = montant × 0,2/1,2);
+ * fees are HT, with 20% TVA added on the fee amount (same for "frais en sus").
+ */
+export const computeBillTotals = (totalAmount: number, feeRate: number, fraisEnSus = 0) => {
+  const frais = totalAmount * feeRate / 100;
+  const tvaFrais = frais * 0.2;
+  const tvaFraisEnSus = fraisEnSus * 0.2;
+  const sousTotal2 = frais + tvaFrais + fraisEnSus + tvaFraisEnSus;
+  return {
+    frais,
+    tvaFrais,
+    tvaFraisEnSus,
+    sousTotal2,
+    total: totalAmount + sousTotal2,
+    dontTva: totalAmount * (0.2 / 1.2)
+  };
+};

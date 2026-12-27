@@ -1,4 +1,4 @@
-import { Enchere, Client, Lot, Participation } from "../../../types.ts";
+import { Enchere, Client, ClientSummary, Lot, Participation } from "../../../types.ts";
 import { getRootUrl } from "../utils/utils.ts";
 const API_BASE_URL = getRootUrl() + "/api";
 
@@ -37,6 +37,10 @@ class ApiService {
     return this.request('/clients');
   }
 
+  async getClientSummary(): Promise<ClientSummary[]> {
+    return this.request('/clients/summary');
+  }
+
   async createClient(client: Partial<Client>) {
     return this.request('/clients', {
       method: 'POST',
@@ -64,11 +68,6 @@ class ApiService {
   // Auction endpoints
   async getAuctionsList(): Promise<Enchere[]> { // lightweight list: no lots/participants parsed server-side
     return this.request('/encheres');
-  }
-
-  // kept for compatibility (aggregated view)
-  async getAllAuctions(): Promise<Enchere[]> {
-    return this.request('/encheres/all');
   }
 
   async createAuction(auction: Partial<Enchere>) {
@@ -130,24 +129,21 @@ class ApiService {
     });
   }
 
-  // Participation endpoints - fix these
+  // Participation endpoints
   async getParticipants(auctionId: number): Promise<Participation[]> {
     return this.request(`/encheres/${auctionId}/participants`);
   }
 
-  async addParticipant(auctionId: number, clientId: number, localNumber: number | null = null, notes: string = '', participationId: number | null = null) {
-    const body = { clientId, localNumber, notes, participationId: null as number | null };
-    if (participationId !== null && participationId !== undefined) body.participationId = participationId;
+  /** Set a participation's payment status. paid: null = no bill, number = PaymentStatus value. */
+  async setParticipationPaymentStatus(participationId: number, paid?: number | null) {
+    return this.request(`/participation/${participationId}/payment`, { method: 'PATCH', body: { paid } });
+  }
+
+  async addParticipant(auctionId: number, clientId: number, localNumber: number | null = null, notes: string = '') {
+    const body: Record<string, any> = { clientId, localNumber, notes };
     return this.request(`/encheres/${auctionId}/participants`, {
       method: 'POST',
       body,
-    });
-  }
-
-  async updateParticipantNotes(auctionId: number, clientId: number, notes: string) {
-    return this.request(`/encheres/${auctionId}/participants/${clientId}`, {
-      method: 'PUT',
-      body: { notes },
     });
   }
 
@@ -157,15 +153,12 @@ class ApiService {
     });
   }
 
-  async deleteParticipation(participationId: number, force = false) {
-    const qs = force ? '?force=true' : '';
-    return this.request(`/participation/${participationId}${qs}`, {
-      method: 'DELETE'
+  /** Copies all source participants to the target enchere, replacing its list (one atomic backend write). */
+  async transferParticipants(enchereId: number, targetEnchereId: number) {
+    return this.request(`/encheres/${enchereId}/participants/transfer`, {
+      method: 'POST',
+      body: { targetEnchereId }
     });
-  }
-
-  async getClientPurchases(auctionId: number, clientId: number) {
-    return this.request(`/encheres/${auctionId}/clients/${clientId}/purchases`);
   }
 }
 

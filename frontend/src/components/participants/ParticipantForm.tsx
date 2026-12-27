@@ -13,8 +13,7 @@ import type { ChangeEvent, KeyboardEvent, SyntheticEvent } from 'react';
 
 /**
  * Canonical shape (used by AuctionDetail): client fields nested under `client`,
- * bidder number under `localNumber`. The flat fields are legacy — only the
- * (currently unrouted) ParticipantManagement page still passes them.
+ * bidder number under `localNumber`. The flat fields are legacy leftovers.
  */
 type ParticipantFormShape = {
   client?: { name?: string; email?: string; phone?: string; address?: string; notes?: string };

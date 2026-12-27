@@ -12,30 +12,38 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   Paper,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import BillCustomizationDialog from '../../components/participants/BillCustomizationDialog.tsx';
 import EmptyState from '../../components/common/EmptyState.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
 import StatCard from '../../components/common/StatCard.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
+import { apiService } from '../../services/api.ts';
 import { formatCurrency } from '../../utils/formatters.ts';
-import { setParticipationPaymentStatus } from '../../utils/paymentStatus.ts';
 import { downloadPDF, generateAndDownloadBill, generateParticipantBill } from '../../utils/pdfUtils.ts';
 import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
   const { auctionId, participantId } = useParams();
-  const { encheres, loadEncheres } = useAuction();
+  const { encheres, loadEncheres, loadSpecificEnchere } = useAuction();
 
   const auction = encheres.find(a => a.id === parseInt(auctionId!));
   const participant = (auction?.participants ?? []).find(p => p.client?.id === parseInt(participantId!));
 
   const [billDialog, setBillDialog] = useState(false);
+
+  // The auction list in context carries no participants: reload the full enchere
+  // on a direct visit or a page refresh (F5), like AuctionDetail does.
+  useEffect(() => {
+    if (auctionId && (auction?.participants?.length ?? 0) === 0) {
+      loadSpecificEnchere(parseInt(auctionId));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auctionId]);
 
   if (!auction) {
     return (
@@ -108,7 +116,7 @@ const ParticipantDetail = () => {
     const participationId = participant.id;
     if (!participationId) return;
     try {
-      await setParticipationPaymentStatus(participationId, null);
+      await apiService.setParticipationPaymentStatus(participationId, null);
       await loadEncheres();
     } catch (e) {
       console.error('[ParticipantDetail] Failed to reset payment status:', e);
@@ -146,14 +154,6 @@ const ParticipantDetail = () => {
               <Typography>{pClient.address || "Pas d'adresse renseignée"}</Typography>
             </Box>
           </Box>
-
-          {pClient.id && (
-            <Chip
-              label="Ancien participant"
-              color="success"
-              sx={{ fontWeight: 600 }}
-            />
-          )}
         </Paper>
       </Box>
 

@@ -15,8 +15,8 @@ import {
 } from 'docx';
 import { jsPDF } from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-import { formatCurrency, formatDate } from './formatters.ts';
-import { setParticipationPaymentStatus } from './paymentStatus.ts';
+import { formatCurrency, formatDate, computeBillTotals } from './formatters.ts';
+import { apiService } from '../services/api.ts';
 
 // Register the autoTable plugin once, at module load
 applyPlugin(jsPDF);
@@ -40,18 +40,6 @@ export type BillCustomizations = {
 const TABLE_HEAD_STYLES = { fillColor: '#2563eb', textColor: '#FFFFFF', fontStyle: 'bold' } as const;
 const TABLE_ALTERNATE_ROW_STYLES = { fillColor: '#F8FAFC' };
 const TABLE_STYLES = { headStyles: TABLE_HEAD_STYLES, alternateRowStyles: TABLE_ALTERNATE_ROW_STYLES };
-
-/** Standard sheet header: big title, then date and location. */
-const addSheetHeader = (doc: jsPDF, title: string, auction: any) => {
-  doc.setFontSize(18);
-  doc.setFont('helvetica', 'bold');
-  doc.text(title, 14, 20);
-
-  doc.setFontSize(12);
-  doc.setFont('helvetica', 'normal');
-  doc.text(`Date: ${formatDate(auction.date)}`, 14, 30);
-  if (auction.address) doc.text(`Lieu: ${auction.address}`, 14, 37);
-};
 
 /**
  * Stamps the standard grey footer.
@@ -159,19 +147,18 @@ export const generateParticipantBill = (participant: any, purchases: any[], auct
   doc.text(`Sous-total 1: ${formatCurrency(totalAmount)}`, 130, doc.lastAutoTable.finalY + 5);
   doc.setFontSize(10);
   doc.setTextColor('#666666');
-  doc.text(`(Dont TVA 20%: ${formatCurrency(totalAmount * 0.2)})`, 130, doc.lastAutoTable.finalY + 10);
+  const totals = computeBillTotals(totalAmount, auction.managementFeeRate, options.fraisEnSus)
+  doc.text(`(Dont TVA 20%: ${formatCurrency(totals.dontTva)})`, 130, doc.lastAutoTable.finalY + 10);
 
   doc.setFontSize(12);
   doc.setTextColor('#000000')
-  const frais = totalAmount * auction.managementFeeRate / 100
+  const { frais, tvaFrais, tvaFraisEnSus, sousTotal2, total: finalAmount } = totals
   const fraisensus = options.fraisEnSus || 0
-  const tva_fraisensus = fraisensus * 0.2
-  const tva_frais = frais * 0.2
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 20,
     tableWidth: "wrap",
     head: [[`Honoraires (${auction.managementFeeRate}% HT)`, `${formatCurrency(frais)}`]],
-    body: [["TVA (20%)", `${formatCurrency(tva_frais)}`]],
+    body: [["TVA (20%)", `${formatCurrency(tvaFrais)}`]],
     styles: { cellPadding: 1 }
   })
   if (fraisensus > 0) {
@@ -180,15 +167,12 @@ export const generateParticipantBill = (participant: any, purchases: any[], auct
       tableWidth: "wrap",
       head: [[`Frais en sus`, `${formatCurrency(fraisensus)}`]],
       styles: { cellPadding: 1 },
-      body: [["TVA (20%)", `${formatCurrency(tva_fraisensus)}`]],
+      body: [["TVA (20%)", `${formatCurrency(tvaFraisEnSus)}`]],
     })
   }
-  // compute subtotal 2 as a number to ensure correct arithmetic and reuse it for the final total
-  const sousTotal2 = frais + tva_frais + fraisensus + tva_fraisensus;
   doc.setFontSize(12);
   doc.text(`Sous-total 2: ${formatCurrency(sousTotal2)}`, 130, doc.lastAutoTable.finalY + 5);
 
-  const finalAmount = totalAmount + sousTotal2;
   // Add total
   const finalY = doc.lastAutoTable.finalY + 15;
   doc.setFontSize(14);
@@ -242,115 +226,6 @@ export const downloadPDF = (doc: jsPDF, filename: string) => {
 };
 
 /**
- * Generate a PDF with empty bundles listing for pre-sale preparation
- * @param {Object} auction - The auction object
- * @param {Array} bundles - The auction bundles sorted by ID
- * @returns {jsPDF} - The generated PDF document
- */
-export const generateBundlesSheet = (auction: any, bundles: any[]) => {
-  const doc = new jsPDF();
-
-  addSheetHeader(doc, `Liste des lots - ${auction.name}`, auction);
-  doc.text(`Lots: ${bundles.length}`, 14, 44);
-
-  // Create the table
-  doc.autoTable({
-    startY: 55,
-    head: [['Nom du lot', 'Prix de départ', 'Prix de vente', 'N° Enchérisseur']],
-    body: bundles.map((bundle: any) => [
-      `#${bundle.id} - ${bundle.name || "Non spécifié"}`,
-      formatCurrency(bundle.starting_price),
-      '', // Empty column for sale price
-      ''  // Empty column for bidder number
-    ]),
-    ...TABLE_STYLES,
-    columnStyles: {
-      0: { cellWidth: 25 }, // Lot ID
-      1: { cellWidth: 35, halign: 'right' }, // Starting price
-      2: { cellWidth: 35, halign: 'right' }, // Sale price
-      3: { cellWidth: 35, halign: 'center' } // Bidder number
-    },
-    margin: { top: 55 }
-  });
-
-  addFooter(doc, `${auction.name} - Préparé le ${new Date().toLocaleDateString("fr-FR")}`);
-
-  return doc;
-};
-
-/**
- * Generate a PDF with complete sales recap
- * @param {Object} auction - The auction object
- * @param {Array} sales - The auction sales with bundle details
- * @param {Array} allBundles - All bundles for showing unsold items
- * @returns {jsPDF} - The generated PDF document
- */
-export const generateSalesRecap = (auction: any, sales: any[], allBundles: any[]) => {
-  const doc = new jsPDF();
-
-  addSheetHeader(doc, `Récapitulatif des ventes - ${auction.name}`, auction);
-
-  // Add summary
-  doc.setFont('helvetica', 'bold');
-  doc.text('Résumé:', 14, 47);
-  doc.setFont('helvetica', 'normal');
-
-  const totalRevenue = sales.reduce((sum: number, sale: any) => sum + parseFloat(sale.finalPrice), 0);
-
-  doc.text(`Nombre de lots vendus: ${sales.length} sur ${allBundles.length}`, 14, 54);
-  doc.text(`Revenu total: ${formatCurrency(totalRevenue)}`, 14, 61);
-
-  // Create the table for sold items
-  doc.autoTable({
-    startY: 78,
-    head: [['Nom du lot', 'Prix de vente', 'Acheteur']],
-    body: sales.map((sale: any) => [
-      `#${sale.bundleId} - ${sale.bundleName || "Non spécifié"}`,
-      formatCurrency(sale.finalPrice),
-      sale.participantName
-    ]),
-    ...TABLE_STYLES,
-    margin: { top: 78 },
-    didDrawPage: (data) => {
-      // Add header on each page
-      if (data.pageNumber > 1) {
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.text(`Récapitulatif des ventes - ${auction.name} (suite)`, 14, 20);
-      }
-    }
-  });
-
-  // Get unsold bundles
-  const soldBundleIds = sales.map((sale: any) => sale.bundleId);
-  const unsoldBundles = allBundles.filter((bundle: any) => !soldBundleIds.includes(bundle.id));
-
-  if (unsoldBundles.length > 0) {
-    // Add unsold bundles section
-    doc.addPage();
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Lots non vendus', 14, 20);
-
-    doc.autoTable({
-      startY: 30,
-      head: [['Nom du lot', 'Prix de départ', 'Catégorie']],
-      body: unsoldBundles.map((bundle: any) => [
-        `#${bundle.id} - ${bundle.name || "Non spécifié"}`,
-        formatCurrency(bundle.starting_price),
-        bundle.category || 'Non catégorisé'
-      ]),
-      headStyles: { ...TABLE_HEAD_STYLES, fillColor: '#94A3B8' },
-      alternateRowStyles: TABLE_ALTERNATE_ROW_STYLES
-    });
-  }
-
-  addFooter(doc, `${auction.name} - Généré le ${new Date().toLocaleDateString("fr-FR")}`, { perPage: true });
-
-  return doc;
-};
-
-/**
  * Generate, download the bill PDF and mark the participation as billed (paid: false).
  * Use this instead of calling generateParticipantBill + downloadPDF manually.
  *
@@ -376,7 +251,7 @@ export const generateAndDownloadBill = async (
 
   // Mark participation as billed but not yet paid
   try {
-    await setParticipationPaymentStatus(participationId, customizations.paid);
+    await apiService.setParticipationPaymentStatus(participationId, customizations.paid);
   } catch (e) {
     console.error('[pdfUtils] Failed to mark participation as billed:', e);
   }
@@ -703,7 +578,8 @@ export const generateClosingReport = (auction: any, sales: any[], options: {
       const lotName = sale.bundleName || sale.bundle?.name || 'Non spécifié';
       const price = formatCurrency(sale.finalPrice);
       const buyer = sale.participantName || sale.participant?.name || 'Inconnu';
-      const buyerAddr = auction.participants.find((x: any) => x.id === sale.participantId)?.address || sale.participant?.address || sale.address || '';
+      // sale.participantId is a client id, not a participation row id
+      const buyerAddr = auction.participants.find((x: any) => x.client?.id === sale.participantId)?.client?.address || sale.participant?.address || sale.address || '';
       const shade = (idx % 2) === 1;
       return new TableRow({
         children: [

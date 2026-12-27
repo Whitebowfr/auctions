@@ -30,7 +30,8 @@ import EmptyState from '../../components/common/EmptyState.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
 import cardStyles from '../../components/ModernCard.module.css';
 import dialogStyles from '../../components/ModernDialog.module.css';
-import { useAuction } from '../../context/AuctionContext.tsx';
+import { useAuction, buildSalesFromBundles } from '../../context/AuctionContext.tsx';
+import { apiService } from '../../services/api.ts';
 import { formatDate } from '../../utils/formatters.ts';
 import { downloadDocx, generateClosingReport } from '../../utils/pdfUtils.ts';
 import { getAuctionTimeStatus } from '../../utils/utils.ts';
@@ -43,11 +44,11 @@ const AuctionManagement = () => {
   const [formData, setFormData] = useState<{
     name: string;
     date: Date | null;
-    location: string;
+    address: string;
   }>({
     name: '',
     date: new Date(),
-    location: ''
+    address: ''
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -75,20 +76,35 @@ const AuctionManagement = () => {
     setReportDialogOpen(true);
   };
 
-  const handleGenerateReport = () => {
+  const handleGenerateReport = async () => {
     if (!reportEnchere) return;
-    const sales = reportEnchere.sales || [];
-    // Enrich sales with bundle info
-    const enriched = sales.map((s: any) => ({
-      ...s,
-      bundle: reportEnchere.bundles?.find(b => b.id === s.bundleId) || null
-    }));
-    const doc = generateClosingReport(reportEnchere, enriched, reportOptions);
-    const filename = `pv-vente-${reportEnchere.name.replace(/\s+/g, '-').toLowerCase()}.docx`;
-    Packer.toBlob(doc).then(blob => {
+    try {
+      // The list endpoint carries no lots/participants: always rebuild from the server
+      const [enchere, participants] = await Promise.all([
+        apiService.getAuction(reportEnchere.id),
+        apiService.getParticipants(reportEnchere.id)
+      ]);
+      // Enrich sales with bundle info
+      const sales = buildSalesFromBundles(enchere.bundles || []).map(lot => ({
+        bundleId: lot.id,
+        bundleName: lot.name || `Lot #${lot.id}`,
+        participantId: lot.soldToId,
+        participantName: participants.find(p => p.client?.id === lot.soldToId)?.client?.name || 'Inconnu',
+        finalPrice: lot.finalPrice
+      }));
+      const enriched = sales.map((s: any) => ({
+        ...s,
+        bundle: (enchere.bundles || []).find(b => b.id === s.bundleId) || null
+      }));
+      const doc = generateClosingReport({ ...enchere, participants }, enriched, reportOptions);
+      const filename = `pv-vente-${reportEnchere.name.replace(/\s+/g, '-').toLowerCase()}.docx`;
+      const blob = await Packer.toBlob(doc);
       downloadDocx(blob, filename);
-    });
-    setReportDialogOpen(false);
+      setReportDialogOpen(false);
+    } catch (e) {
+      console.error('Failed to generate report:', e);
+      window.alert('Échec de la génération du PV. Voir la console pour détails.');
+    }
   };
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -96,7 +112,7 @@ const AuctionManagement = () => {
     try {
       setSubmitting(true);
       await addEnchere({ ...formData, date: formData.date!.toISOString() });
-      setFormData({ name: '', date: new Date(), location: '' });
+      setFormData({ name: '', date: new Date(), address: '' });
       setOpen(false);
     } catch (error) {
       console.error('Failed to create enchere:', error);
@@ -268,8 +284,8 @@ const AuctionManagement = () => {
               <TextField
                 fullWidth
                 label="Lieu"
-                value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                value={formData.address}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                 className={dialogStyles.modernTextField}
                 disabled={submitting}
               />
@@ -288,7 +304,7 @@ const AuctionManagement = () => {
             onClick={handleSubmit}
             variant="contained"
             className={dialogStyles.primaryButton}
-            disabled={submitting || !formData.name || !formData.date || !formData.location}
+            disabled={submitting || !formData.name || !formData.date || !formData.address}
           >
             {submitting ? 'En cours de création...' : 'Créer la vente'}
           </Button>

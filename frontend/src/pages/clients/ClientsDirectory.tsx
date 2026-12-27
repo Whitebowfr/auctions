@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Typography,
@@ -35,14 +35,16 @@ import tableStyles from '../../components/ModernTable.module.css';
 import styles from './ClientsDirectory.module.css';
 import { formatAsPhoneNumber } from '../../utils/formatters.ts';
 import { processBulkImport } from '../../utils/participantUtils.ts';
-import { Client } from '../../../../types.ts';
+import { apiService } from '../../services/api.ts';
+import { Client, ClientSummary } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
   const navigate = useNavigate();
-  const { clients: globalParticipants, encheres, addOrUpdateClient, deleteClient, loadEncheres, loading } = useAuction();
+  const { clients: globalParticipants, addOrUpdateClient, deleteClient, loading } = useAuction();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
+  const [summaries, setSummaries] = useState<ClientSummary[]>([]);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -53,6 +55,13 @@ const ClientsDirectory = () => {
     address: ''
   });
 
+  // Participation/purchase stats come from the server: the auction list in context
+  // carries no participants or lots.
+  const loadSummaries = () => {
+    apiService.getClientSummary().then(setSummaries).catch(() => {});
+  };
+  useEffect(() => { loadSummaries(); }, []);
+
   // Filter clients based on search term
   const filteredClients = globalParticipants.filter(client =>
     client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -60,24 +69,14 @@ const ClientsDirectory = () => {
     (client.phone && client.phone.includes(searchTerm))
   );
 
-  // Calculate client participation statistics
+  // Attach server-computed participation statistics
   const clientStats = filteredClients.map(client => {
-    const participations = encheres.filter(auction =>
-      (auction.participants ?? []).some(p => (p.client?.name || '').toLowerCase() === client.name.toLowerCase())
-    );
-
-    const purchases = encheres.flatMap(auction =>
-      (auction.bundles ?? []).filter(sale => {
-        const participant = (auction.participants ?? []).find(p => p.client?.id === sale.soldTo?.id);
-        return participant && (participant.client?.name || '').toLowerCase() === client.name.toLowerCase();
-      })
-    );
-
+    const summary = summaries.find(s => s.clientId === client.id);
     return {
       ...client,
-      participationCount: participations.length,
-      purchaseCount: purchases.length,
-      totalSpent: purchases.reduce((sum, sale) => sum + (sale.finalPrice || 0), 0)
+      participationCount: summary?.participationCount ?? 0,
+      purchaseCount: summary?.purchaseCount ?? 0,
+      totalSpent: summary?.totalSpent ?? 0
     };
   });
 
@@ -113,6 +112,7 @@ const ClientsDirectory = () => {
       await addOrUpdateClient(payload);
       setNewClientForm({ name: '', email: '', phone: '', address: '' });
       setAddDialogOpen(false);
+      loadSummaries();
     } catch (e) {
       // error handled in context
     }
@@ -134,14 +134,14 @@ const ClientsDirectory = () => {
     }
     setBulkText('');
     setImportDialogOpen(false);
+    loadSummaries();
   };
 
   const handleDeleteClient = async (client: Client) => {
     if (!window.confirm(`Supprimer l'acheteur "${client.name}" ?`)) return;
     try {
       await deleteClient(client.id);
-      // refresh encheres too so participation/purchase stats stay accurate
-      await loadEncheres();
+      loadSummaries();
     } catch (e) {
       // error handled in context
     }
@@ -198,11 +198,11 @@ const ClientsDirectory = () => {
           <Box className={styles.statsContainer}>
             <StatCard value={globalParticipants.length} label="Acheteurs au total" />
             <StatCard
-              value={encheres.reduce((sum, auction) => sum + (auction.participants ?? []).length, 0)}
+              value={summaries.reduce((sum, s) => sum + s.participationCount, 0)}
               label="Participations"
             />
             <StatCard
-              value={encheres.reduce((sum, auction) => sum + (auction.bundles ?? []).filter(x => x.soldTo != null).length, 0)}
+              value={summaries.reduce((sum, s) => sum + s.purchaseCount, 0)}
               label="Lots adjugés"
             />
           </Box>

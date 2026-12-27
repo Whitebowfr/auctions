@@ -29,6 +29,7 @@ import Skeleton from '@mui/material/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Client, Enchere, Lot, Participation, UnfinishedClient } from '../../../../types.ts';
+import { parseLotNumber, sortLotsByNumber } from '../../utils/lotSorting.ts';
 import EmptyState from '../../components/common/EmptyState.tsx';
 import PageHeader from '../../components/common/PageHeader.tsx';
 import ParticipantForm from '../../components/participants/ParticipantForm.tsx';
@@ -37,7 +38,6 @@ import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
-import { bundleWithSuffixSorter } from '../../utils/bundleUtils.ts';
 import styles from './AuctionDetail.module.css';
 
 type ParticipantFormType = Omit<Partial<Participation>, 'client'> & {
@@ -102,7 +102,7 @@ const AuctionDetail = () => {
     const buyers: Record<number, any> = {};
     (auction.bundles ?? []).forEach(b => {
       prices[b.id] = b.finalPrice ?? b.startingPrice ?? '';
-      buyers[b.id] = b.soldTo ?? '';
+      buyers[b.id] = b.soldTo?.id ?? '';
     });
     setBundlePrices(prices);
     setBundleBuyers(buyers);
@@ -126,28 +126,9 @@ const AuctionDetail = () => {
     if (!auction || !auction.bundles || auction.bundles.length === 0) {
       return '1';
     }
-
-    const parse = (val: string | number) => {
-      if (val === null || val === undefined) return { base: 0, suffix: 0 };
-      const str = String(val).trim();
-      const match = str.match(/^(\d+)([a-zA-Z]*)$/);
-      if (!match) return { base: 0, suffix: 0 };
-      const base = parseInt(match[1], 10);
-      const sufMap: Record<string, number> = { 'bis': 1, 'ter': 2, 'quater': 3 };
-      const sufKey = (match[2] || '').toLowerCase();
-      return { base, suffix: sufMap[sufKey] || 0 };
-    };
-
-    const sorted = auction.bundles.slice().sort((a, b) => {
-      const aParsed = parse(a.number ?? a.id);
-      const bParsed = parse(b.number ?? b.id);
-      if (aParsed.base !== bParsed.base) return aParsed.base - bParsed.base;
-      return aParsed.suffix - bParsed.suffix;
-    });
-
+    const sorted = sortLotsByNumber(auction.bundles);
     const last = sorted[sorted.length - 1];
-    const lastParsed = parse(last.number ?? last.id);
-    return String(lastParsed.base + 1);
+    return String(parseLotNumber(last.number, last.id).base + 1);
   };
 
   const handleAddBundleInline = async () => {
@@ -360,8 +341,6 @@ const AuctionDetail = () => {
             </TableHead>
             <TableBody>
               {(auction.bundles ?? [])
-                .slice()
-                .sort((a, b) => bundleWithSuffixSorter(a.number, b.number))
                 .map((b) => {
                   const isEditing = editingBundleId === b.id;
                   return (
@@ -406,9 +385,9 @@ const AuctionDetail = () => {
                         {(() => {
                           const priceNum = b.finalPrice ?? b.startingPrice;
                           if (!priceNum || Number.isNaN(priceNum)) return '';
-                          const commissionRate = 0.119; // 11.9%
+                          const commissionRate = auction.managementFeeRate!; // % (backend defaults to 11.9)
                           const vatRate = 0.20; // 20% on the commission
-                          const commission = priceNum * commissionRate;
+                          const commission = priceNum * commissionRate / 100;
                           const vat = commission * vatRate;
                           const total = priceNum + commission + vat;
                           return total.toFixed(2);
@@ -688,45 +667,15 @@ const AuctionDetail = () => {
                 return;
               }
 
+              const ok = window.confirm(`Les participants de la vente de destination (${targetAuction.name}) seront remplacés par ceux de la vente source. Continuer ?`);
+              if (!ok) return;
+
               try {
                 setTransfering(true);
-                // Fetch source and target participants
-                const source = await apiService.getParticipants(auction.id);
-                const target = await apiService.getParticipants(transferTargetId);
-
-                if (target && target.length > 0) {
-                  const ok = window.confirm(`La vente de destination (${targetAuction.name}) contient déjà ${target.length} participant(s). Ils seront remplacés. Continuer ?`);
-                  if (!ok) {
-                    setTransfering(false);
-                    return;
-                  }
-                  // Remove existing participants from target using participation_id (force deletion)
-                  for (const p of target) {
-                    try {
-                      if (p.id) {
-                        await apiService.deleteParticipation(p.id, true);
-                      } else {
-                        // Fallback: remove by client id
-                        await apiService.removeParticipant(transferTargetId, p.id);
-                      }
-                    } catch (e) {
-                      console.error('Failed to remove participant', p, e);
-                    }
-                  }
-                }
-
-                // Add all source participants to target, preserving participation ids when possible
-                for (const p of source) {
-                  try {
-                    // p.id is client id; preserve local_number and participation_id
-                    await apiService.addParticipant(transferTargetId, p.id, p.localNumber || null, '', p.id || null);
-                  } catch (e) {
-                    console.error('Failed to add participant', p, e);
-                  }
-                }
-
-                // reload encheres to reflect changes
+                // One atomic backend call: the whole list is replaced in a single write
+                const result = await apiService.transferParticipants(auction.id, transferTargetId);
                 await loadEncheres();
+                window.alert(`${result.transferred} participant(s) transféré(s).`);
                 setTransferDialogOpen(false);
               } catch (e) {
                 console.error('Transfer failed', e);
