@@ -59,7 +59,9 @@ Windows : `start.bat` lance le serveur et ouvre le navigateur.
   participants entre ventes passe par `POST /api/encheres/:id/participants/transfer`
   (une seule écriture : la liste cible est remplacée en entier).
 - **Tri des lots** : les numéros de catalogue acceptent les suffixes français
-  (9, 9bis, 9ter, 9quater) — voir `backend/utils/lotSorting.ts`.
+  (9, 9bis, 9ter, 9quater) — voir `frontend/src/utils/lotSorting.ts`. Le backend
+  l'importe en relatif : le fichier ne peut pas monter à la racine, car CRA
+  interdit aux imports de valeur de sortie de `frontend/src/` (ModuleScopePlugin).
 - Le serveur écoute uniquement sur 127.0.0.1 : ne pas exposer le port sans
   ajouter d'authentification (aucune n'existe).
 - Les données réelles (`backend/data/`) sont gitignorées ; ne jamais commit er
