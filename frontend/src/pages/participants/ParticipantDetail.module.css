@@ -110,59 +110,11 @@
   margin-bottom: 6px !important;
 }
 
-.bundleDescription {
-  color: #64748b;
-  line-height: 1.6;
-  margin-bottom: 16px;
-  font-size: 0.875rem;
-}
-
-.priceInfo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  background: #f8fafc;
-  border-radius: 10px;
-  margin-bottom: 12px;
-}
-
-.startingPrice {
-  color: #64748b;
-  font-size: 0.875rem;
-}
-
 .finalPrice {
   font-weight: 600;
   font-size: 1.1rem;
   color: #059669;
   font-variant-numeric: tabular-nums;
-}
-
-.profitLoss {
-  text-align: center;
-  padding: 8px 16px;
-  border-radius: 8px;
-  font-weight: 500;
-  font-size: 0.875rem;
-}
-
-.profit {
-  background: #f0fdf4;
-  color: #059669;
-  border: 1px solid #bbf7d0;
-}
-
-.loss {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-}
-
-.purchaseDate {
-  color: #94a3b8;
-  font-size: 0.75rem;
-  text-align: center;
 }
 
 .totalOwed {
@@ -186,23 +138,6 @@
   font-size: 1rem;
   opacity: 0.9;
   font-weight: 500;
-}
-
-.paymentStatus {
-  margin-top: 16px;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 500;
-}
-
-.paymentPending {
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.paymentComplete {
-  background: #059669;
-  color: white;
 }
 
 .actionButtons {
