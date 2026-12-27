@@ -14,6 +14,14 @@ export const salesOfParticipant = <T extends { participantId?: number }>(
 ): T[] => sales.filter(s => s.participantId === participant?.client?.id);
 
 /**
+ * Bill lot selection: keep only the lots the user checked in the dialog.
+ * `selectedSaleIds` holds bundle (lot) ids; `purchases` are lot-shaped rows whose `id` is the lot id.
+ * Regression guard: the bill must never include unselected lots.
+ */
+export const filterPurchasesForBill = <T extends { id: number }>(purchases: T[], selectedSaleIds: number[]): T[] =>
+  purchases.filter(p => selectedSaleIds.includes(p.id));
+
+/**
  * Process bulk import text and convert to participant objects
  * @param {string} bulkText - CSV-style text input with participant data
  * @returns {Array} - Array of participant objects

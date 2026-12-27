@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { processBulkImport, salesOfParticipant } from './participantUtils';
+import { processBulkImport, salesOfParticipant, filterPurchasesForBill } from './participantUtils';
 
 describe('processBulkImport', () => {
   // Regression: a line with fewer than 4 fields left phone undefined and crashed
@@ -32,5 +32,17 @@ describe('salesOfParticipant', () => {
 
   it('returns nothing for a participant without a client', () => {
     expect(salesOfParticipant([{ participantId: 7 }], null)).toEqual([]);
+  });
+});
+
+describe('filterPurchasesForBill', () => {
+  // Regression: the bill must only contain the lots checked in the dialog (bundle ids)
+  it('keeps only the lots whose id was selected', () => {
+    const purchases = [{ id: 1 }, { id: 2 }, { id: 3 }];
+    expect(filterPurchasesForBill(purchases, [1, 3])).toEqual([{ id: 1 }, { id: 3 }]);
+  });
+
+  it('returns nothing when no lot is selected', () => {
+    expect(filterPurchasesForBill([{ id: 1 }], [])).toEqual([]);
   });
 });

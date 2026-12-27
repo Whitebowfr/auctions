@@ -24,6 +24,7 @@ import StatCard from '../../components/common/StatCard.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
 import { formatCurrency, computeBillTotals } from '../../utils/formatters.ts';
+import { filterPurchasesForBill } from '../../utils/participantUtils.ts';
 import { downloadPDF, generateAndDownloadBill, generateParticipantBill } from '../../utils/pdfUtils.ts';
 import styles from './ParticipantDetail.module.css';
 
@@ -89,7 +90,7 @@ const ParticipantDetail = () => {
     // If the dialog passed selectedSaleIds, filter the purchaseDetails accordingly
     let filteredPurchases = purchaseDetails;
     if (customizations && Array.isArray(customizations.selectedSaleIds)) {
-      filteredPurchases = purchaseDetails.filter(pd => customizations.selectedSaleIds.includes(pd.id));
+      filteredPurchases = filterPurchasesForBill(purchaseDetails, customizations.selectedSaleIds);
       if (filteredPurchases.length === 0) {
         // No purchases selected — warn the user and abort
         window.alert('Veuillez sélectionner au moins un lot à inclure dans la facture.');
