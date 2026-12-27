@@ -31,14 +31,10 @@ describe('db module', () => {
     assert.notEqual(collision.id, 50, 'should fall back to the next free id');
   });
 
-  it('reads back with getById / findBy', () => {
+  it('reads back with getById', () => {
     const found = db.getById('clients', 50);
     assert.ok(found);
     assert.equal(found.name, 'Client Cinquante');
-
-    const byName = db.findBy('clients', 'name', 'Client Un');
-    assert.equal(byName.length, 1);
-    assert.equal(byName[0].id, 1);
   });
 
   it('getAll returns copies (mutating the result does not corrupt the store)', () => {

@@ -273,12 +273,6 @@ const getById = <K extends keyof db_tables>(table: K, id: number): db_row<K> | u
   return row ? cloneRow(row) as db_row<K> : undefined;
 };
 
-const findBy = <K extends keyof db_tables>(table: K, field: string, value: any) => {
-  return (loadDbInternal()[table] || [])
-    .filter(i => (i as Record<string, any>)[field] == value)
-    .map(cloneRow);
-};
-
 // --- Writes: one load, one clone, one disk write per operation ---
 
 const normalizeRecord = (table: keyof db_tables, record: any, clientById: Map<number, ClientRow>) => {
@@ -348,7 +342,6 @@ export default {
   saveData,
   getAll,
   getById,
-  findBy,
   insert,
   update,
   remove,

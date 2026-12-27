@@ -133,9 +133,7 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
               normalizedParticipants.find(p => p.client?.id === (lot?.soldToId || lot?.soldTo?.id))?.localNumber || '000',
             startingPrice: lot.startingPrice,
             finalPrice: lot.finalPrice,
-            profit: (lot.finalPrice || 0) - (lot.startingPrice || 0),
-            date: new Date().toLocaleDateString(),
-            notes: ''
+            profit: (lot.finalPrice || 0) - (lot.startingPrice || 0)
           })),
       } as Enchere;
 

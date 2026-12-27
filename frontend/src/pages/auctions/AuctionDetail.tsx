@@ -38,6 +38,7 @@ import dialogStyles from '../../components/ModernDialog.module.css';
 import tableStyles from '../../components/ModernTable.module.css';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
+import { computeBillTotals } from '../../utils/formatters.ts';
 import styles from './AuctionDetail.module.css';
 
 type ParticipantFormType = Omit<Partial<Participation>, 'client'> & {
@@ -61,14 +62,17 @@ const AuctionDetail = () => {
     if (auction) setCurrentEnchere(auction);
   }, [auction, setCurrentEnchere]);
 
-  // If the auction is not present or lacks details, load it when this page mounts
+  // If the auction is not present or lacks details, load it when this page mounts.
+  // Only [id]: `auction` and `loadSpecificEnchere` change identity on every render,
+  // so depending on them would re-fetch forever for an empty sale.
   useEffect(() => {
     if (!id) return;
     const numericId = parseInt(id);
     if (!auction || ((auction.participants?.length || 0) === 0 && (auction.bundles?.length || 0) === 0)) {
       loadSpecificEnchere(numericId);
     }
-  }, [id, auction, loadSpecificEnchere]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   // Bundles inline edit state
   const [bundlePrices, setBundlePrices] = useState<Record<number, any>>({});
@@ -295,6 +299,12 @@ const AuctionDetail = () => {
 
   const handleBuyerSelect = async (bundleId: number, participant: Participation | null) => {
     const participantId = participant?.client?.id ?? null;
+    // Re-adjuging to another buyer overwrites the previous sale: always confirm
+    const lot = (auction.bundles ?? []).find(b => b.id === bundleId);
+    if (participantId && lot?.soldToId != null && lot.soldToId !== participantId
+      && !window.confirm("Ce lot est déjà adjugé à un autre acheteur. Remplacer l'adjudication ?")) {
+      return;
+    }
     setBundleBuyers(prev => ({ ...prev, [bundleId]: participantId }));
 
     const priceValue = bundlePrices[bundleId] || ((auction.bundles ?? []).find(b => b.id === bundleId)?.startingPrice);
@@ -385,12 +395,7 @@ const AuctionDetail = () => {
                         {(() => {
                           const priceNum = b.finalPrice ?? b.startingPrice;
                           if (!priceNum || Number.isNaN(priceNum)) return '';
-                          const commissionRate = auction.managementFeeRate!; // % (backend defaults to 11.9)
-                          const vatRate = 0.20; // 20% on the commission
-                          const commission = priceNum * commissionRate / 100;
-                          const vat = commission * vatRate;
-                          const total = priceNum + commission + vat;
-                          return total.toFixed(2);
+                          return computeBillTotals(priceNum, auction.managementFeeRate!).total.toFixed(2);
                         })()}
                       </TableCell>
                       <TableCell>
@@ -432,7 +437,7 @@ const AuctionDetail = () => {
                         {(() => {
                           const buyerId = b.soldToId ?? b.soldTo?.id;
                           if (!buyerId) return null;
-                          const buyer = (auction.participants ?? []).find(p => p.clientId ?? p.client?.id === buyerId);
+                          const buyer = (auction.participants ?? []).find(p => (p.clientId ?? p.client?.id) === buyerId);
                           if (!buyer || buyer.paid === null || buyer.paid === undefined) return null;
                           return PaymentStatusChip({ bought: true, paid: buyer.paid });
                         })()}

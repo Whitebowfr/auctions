@@ -23,6 +23,7 @@ import React, { useState } from 'react';
 import styles from '../ModernDialog.module.css';
 import PaymentSelector from '../PaymentSelector.tsx';
 import { salesOfParticipant } from '../../utils/participantUtils.ts';
+import { formatCurrency } from '../../utils/formatters.ts';
 
 type BillCustomizationDialogProps = {
   open: boolean;
@@ -221,9 +222,9 @@ const BillCustomizationDialog = ({
                           onChange={(e) => setSelected({ ...selected, [p.bundleId]: e.target.checked })}
                         />
                       </TableCell>
-                      <TableCell>{p.bundleId}</TableCell>
+                      <TableCell>{p.bundle?.number ?? p.bundleId}</TableCell>
                       <TableCell>{p.bundleName || `Lot #${p.bundleId}`}</TableCell>
-                      <TableCell align="right">{p.finalPrice ? `${p.finalPrice} €` : '-'}</TableCell>
+                      <TableCell align="right">{p.finalPrice != null ? formatCurrency(p.finalPrice) : '-'}</TableCell>
                     </TableRow>
                   ))}
                   {purchases.length === 0 && (

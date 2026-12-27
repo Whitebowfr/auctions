@@ -23,13 +23,13 @@ import PageHeader from '../../components/common/PageHeader.tsx';
 import StatCard from '../../components/common/StatCard.tsx';
 import { useAuction } from '../../context/AuctionContext.tsx';
 import { apiService } from '../../services/api.ts';
-import { formatCurrency } from '../../utils/formatters.ts';
+import { formatCurrency, computeBillTotals } from '../../utils/formatters.ts';
 import { downloadPDF, generateAndDownloadBill, generateParticipantBill } from '../../utils/pdfUtils.ts';
 import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
   const { auctionId, participantId } = useParams();
-  const { encheres, loadEncheres, loadSpecificEnchere } = useAuction();
+  const { encheres, loadSpecificEnchere } = useAuction();
 
   const auction = encheres.find(a => a.id === parseInt(auctionId!));
   const participant = (auction?.participants ?? []).find(p => p.client?.id === parseInt(participantId!));
@@ -67,9 +67,11 @@ const ParticipantDetail = () => {
   // Get all sales for this participant in this auction
   const participantSales = (auction.bundles ?? []).filter(sale => sale.soldTo?.id === pClient.id);
 
-  // Calculate totals using the correct field names
+  // Calculate totals using the correct field names (same arithmetic as the bill: computeBillTotals)
   const totalSpent = participantSales.reduce((sum, sale) => sum + (sale.finalPrice || 0), 0);
-  const totalOwed = totalSpent + totalSpent * auction.managementFeeRate! / 100 * 1.2;
+  const billTotals = computeBillTotals(totalSpent, auction.managementFeeRate!);
+  const totalOwed = billTotals.total;
+  const honorairesTtc = billTotals.frais + billTotals.tvaFrais;
   const totalItems = participantSales.length;
 
   // Get bundle details for each purchase
@@ -109,7 +111,8 @@ const ParticipantDetail = () => {
       auction,
       customizations
     );
-    await loadEncheres();
+    // Reload the full enchere: loadEncheres() would drop participants from context
+    await loadSpecificEnchere(parseInt(auctionId!));
   };
 
   const handleResetPaymentStatus = async () => {
@@ -117,7 +120,7 @@ const ParticipantDetail = () => {
     if (!participationId) return;
     try {
       await apiService.setParticipationPaymentStatus(participationId, null);
-      await loadEncheres();
+      await loadSpecificEnchere(parseInt(auctionId!));
     } catch (e) {
       console.error('[ParticipantDetail] Failed to reset payment status:', e);
     }
@@ -248,7 +251,7 @@ const ParticipantDetail = () => {
               {formatCurrency(totalOwed)}
             </Typography>
             <Typography className={styles.summaryLabel}>
-              (Dont Honoraires : {formatCurrency(totalSpent * auction.managementFeeRate! / 100 * 1.2)} TTC)
+              (Dont Honoraires : {formatCurrency(honorairesTtc)} TTC)
             </Typography>
           </Paper>
         </>
