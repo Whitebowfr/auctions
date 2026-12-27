@@ -145,12 +145,12 @@ const normalizeLot = (lot: any): LotRow => {
 };
 
 const normalizeParticipation = (participation: any, clientById: Map<number, ClientRow>): ParticipationRow => {
-  const client = resolveClient(getValue(participation, 'client', 'client'), clientById) || clientById.get(toNumber(getValue(participation, 'clientId', 'client_id')));
+  const client = resolveClient(participation?.client, clientById) || clientById.get(toNumber(getValue(participation, 'clientId', 'client_id')));
   return {
     id: toNumber(participation?.id),
     enchereId: toNumber(getValue(participation, 'enchereId', 'enchere_id')),
     clientId: client?.id,
-    client: client || normalizeClient(getValue(participation, 'client', 'client')),
+    client: client || normalizeClient(participation?.client),
     localNumber: toNumber(getValue(participation, 'localNumber', 'local_number')),
     notes: participation?.notes,
     paid: participation?.paid,

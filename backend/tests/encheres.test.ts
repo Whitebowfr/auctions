@@ -100,7 +100,7 @@ describe('Encheres API', () => {
 
     // Sanity: everything exists
     assert.equal((await api(`/api/encheres/${enchereId}/participants`)).body.length, 1);
-    assert.equal((await api(`/api/encheres/${enchereId}/lots`)).body.length, 1);
+    assert.equal((await api(`/api/encheres/${enchereId}`)).body.bundles.length, 1);
 
     const res = await del(`/api/encheres/${enchereId}`);
     assert.equal(res.status, 200);
@@ -108,7 +108,6 @@ describe('Encheres API', () => {
 
     // Enchere, its lots and its participations are all gone
     assert.equal((await api(`/api/encheres/${enchereId}`)).status, 404);
-    assert.deepEqual((await api(`/api/encheres/${enchereId}/lots`)).body, []);
     assert.deepEqual((await api(`/api/encheres/${enchereId}/participants`)).body, []);
 
     await del(`/api/clients/${client.body.id}`);

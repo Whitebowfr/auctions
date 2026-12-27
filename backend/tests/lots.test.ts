@@ -46,26 +46,13 @@ describe('Lots API', () => {
   it('orders bundles by suffix-aware lot number in GET /encheres/:id', async () => {
     const sortEnchere = await post('/api/encheres', { name: 'VENTE TRI DETAIL', date: '2026-06-17' });
     const sortEnchereId = sortEnchere.body.id;
-    for (const number of ['10', '9bis', '9', '2']) {
+    // Inserted out of order on purpose
+    for (const number of ['10', '9quater', '9ter', '9bis', '9', '2']) {
       await post(`/api/encheres/${sortEnchereId}/lots`, { name: `Lot ${number}`, starting_price: 10, number });
     }
     const res = await api(`/api/encheres/${sortEnchereId}`);
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.bundles.map((l: any) => l.number), ['2', '9', '9bis', '10']);
-  });
-
-  it('sorts lots by custom number, supporting bis/ter/quater suffixes', async () => {
-    // Dedicated enchere so lots from other tests cannot leak into the ordering
-    const sortEnchere = await post('/api/encheres', { name: 'VENTE TRI LOTS', date: '2026-06-16' });
-    const sortEnchereId = sortEnchere.body.id;
-    // Inserted out of order on purpose
-    for (const number of ['10', '2', '9', '9bis', '9ter', '9quater', '1']) {
-      await post(`/api/encheres/${sortEnchereId}/lots`, { name: `Lot ${number}`, starting_price: 10, number });
-    }
-    const res = await api(`/api/encheres/${sortEnchereId}/lots`);
-    assert.equal(res.status, 200);
-    const numbers = res.body.map((l: any) => l.number);
-    assert.deepEqual(numbers, ['1', '2', '9', '9bis', '9ter', '9quater', '10']);
+    assert.deepEqual(res.body.bundles.map((l: any) => l.number), ['2', '9', '9bis', '9ter', '9quater', '10']);
   });
 
   it('updates a lot (PUT) and keeps the old number when omitted', async () => {

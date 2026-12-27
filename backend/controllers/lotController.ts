@@ -5,14 +5,6 @@ import { sortLotsByNumber } from '../../frontend/src/utils/lotSorting.ts';
 /** Reads a field accepting both camelCase (current) and snake_case (legacy) payloads. */
 const pick = (body: any, camelKey: string, snakeKey: string) => body[camelKey] ?? body[snakeKey];
 
-export const getLotsForEnchere = (req: Request<{ enchereId: number }>, res: Response<any>) => {
-  const { enchereId } = req.params;
-  const lots = sortLotsByNumber(
-    db.getAll('lots').filter(l => l.enchereId === Number(enchereId))
-  );
-  res.json(lots);
-};
-
 export const getLotById = (req: Request<{ id: number }>, res: Response<any>) => {
   const { id } = req.params;
   const lot = db.getById('lots', id);

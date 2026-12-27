@@ -46,20 +46,6 @@ export const addParticipant = (req: Request<AddParticipantParams>, res: Response
   res.status(201).json(record as Participation);
 };
 
-export const updateParticipant = (req: Request<{ enchereId: number, clientId: number }>, res: Response<Participation | ApiError>) => {
-  const { enchereId, clientId } = req.params;
-  const { localNumber, notes } = req.body;
-  const participation = db.getAll('participation').find((p) => p.enchereId === Number(enchereId) && p.client?.id === Number(clientId));
-  if (!participation) return res.status(404).json({ message: 'Participant introuvable' } satisfies ApiError);
-
-  // Only touch fields explicitly provided (e.g. notes-only updates leave localNumber untouched)
-  const updates: Record<string, any> = {};
-  if (localNumber !== undefined) updates.localNumber = localNumber;
-  if (notes !== undefined) updates.notes = notes;
-  const updated = db.update('participation', participation.id!, updates);
-  res.json(updated as Participation);
-};
-
 export const removeParticipant = (req: Request<{ enchereId: number, clientId: number }>, res: Response<{ message: string } | ApiError>) => {
   const { enchereId, clientId } = req.params;
 

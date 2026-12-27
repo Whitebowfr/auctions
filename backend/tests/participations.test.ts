@@ -86,22 +86,11 @@ describe('Participations API', () => {
     assert.ok(res.body.every((p: any) => p.enchereId === enchereId));
   });
 
-  it('REGRESSION: persists participant notes on add and update', async () => {
+  it('REGRESSION: persists participant notes on add', async () => {
     const client = await post('/api/clients', { name: 'Participant Notes' });
     const added = await post(`/api/encheres/${enchereId}/participants`, { clientId: client.body.id, localNumber: 9, notes: 'VIP' });
     assert.equal(added.status, 201);
     assert.equal(added.body.notes, 'VIP');
-
-    const updated = await put(`/api/encheres/${enchereId}/participants/${client.body.id}`, { notes: 'Très VIP' });
-    assert.equal(updated.status, 200);
-    assert.equal(updated.body.notes, 'Très VIP');
-    assert.equal(updated.body.localNumber, 9, 'localNumber untouched by a notes-only update');
-  });
-
-  it('updates a participant local number (PUT)', async () => {
-    const res = await put(`/api/encheres/${enchereId}/participants/${bystanderId}`, { localNumber: 42 });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.localNumber, 42);
   });
 
   describe('REGRESSION: participants who purchased lots cannot be removed', () => {
@@ -178,6 +167,10 @@ describe('Participations API', () => {
     it('copies every source participant, notes and local numbers included', async () => {
       const target = await post('/api/encheres', { name: 'VENTE CIBLE TRANSFERT', date: '2026-06-25' });
       const targetId = target.body.id;
+
+      // A source participant carrying notes, to prove notes travel with the transfer
+      const vip = await post('/api/clients', { name: 'VIP Transfert' });
+      await post(`/api/encheres/${enchereId}/participants`, { clientId: vip.body.id, localNumber: 99, notes: 'Très VIP' });
 
       // Target starts with a participant who must be replaced
       const old = await post('/api/clients', { name: 'Vieux Participant Cible' });

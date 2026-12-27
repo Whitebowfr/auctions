@@ -61,10 +61,6 @@ class ApiService {
     });
   }
 
-  async getClient(id: number): Promise<Client> {
-    return this.request(`/clients/${id}`);
-  }
-
   // Auction endpoints
   async getAuctionsList(): Promise<Enchere[]> { // lightweight list: no lots/participants parsed server-side
     return this.request('/encheres');
@@ -96,10 +92,6 @@ class ApiService {
     return this.request(`/encheres/${id}`, {
       method: 'DELETE',
     });
-  }
-
-  async getBundles(id: number): Promise<Lot[]> {
-    return this.request(`/encheres/${id}/lots`);
   }
 
   async createBundle(id: number, bundle: Partial<Lot>) {

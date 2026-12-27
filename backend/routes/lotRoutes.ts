@@ -2,7 +2,6 @@ import express from 'express';
 const router = express.Router();
 import { asyncHandler } from '../middleware/asyncHandler.ts';
 import {
-  getLotsForEnchere,
   getLotById,
   createLot,
   updateLot,

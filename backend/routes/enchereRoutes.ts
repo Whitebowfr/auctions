@@ -8,7 +8,7 @@ import {
   updateEnchere,
   deleteEnchere
 } from '../controllers/enchereController.ts';
-import { getLotsForEnchere, createLot } from '../controllers/lotController.ts';
+import { createLot } from '../controllers/lotController.ts';
 
 // GET /api/encheres
 router.get('/', asyncHandler(getEncheresList));
@@ -24,10 +24,6 @@ router.put('/:id', asyncHandler(updateEnchere));
 
 // DELETE /api/encheres/:id
 router.delete('/:id', asyncHandler(deleteEnchere));
-
-
-// GET /api/encheres/:enchereId/lots
-router.get('/:enchereId/lots', asyncHandler(getLotsForEnchere));
 
 
 // POST /api/encheres/:enchereId/lots
