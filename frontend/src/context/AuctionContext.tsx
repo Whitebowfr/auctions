@@ -39,6 +39,19 @@ const AuctionContext = createContext<AuctionContextValue | undefined>(undefined)
 export const buildSalesFromBundles = (bundles: Lot[]) =>
   bundles.filter((lot: Lot) => lot.soldToId != null);
 
+/**
+ * Merge the lightweight auction list into the cache without dropping entries
+ * already enriched by loadSpecificEnchere. Regression: on a page refresh the
+ * initial list load resolved after the detail load and blanked the page.
+ */
+export const mergeAuctionList = (list: Enchere[], prev: Enchere[]): Enchere[] =>
+  list.map(l => {
+    const existing = prev.find(e => e.id === l.id);
+    const isEnriched = existing != null
+      && ((existing.participants?.length ?? 0) > 0 || (existing.bundles?.length ?? 0) > 0);
+    return isEnriched ? existing! : { ...l, participants: [], bundles: [], sales: [] };
+  });
+
 export const useAuction = () => {
   const context = useContext(AuctionContext);
   if (!context) {
@@ -91,14 +104,10 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         apiService.getClients()
       ]);
 
-      // map to expected Enchere shape with empty placeholders for participants/bundles/sales
+      // map to expected Enchere shape with empty placeholders for participants/bundles,
+      // keeping any entry loadSpecificEnchere already enriched (refresh race)
       setClients(clientsList);
-      setEncheres(auctionList.map((l: any) => ({
-        ...l,
-        participants: [],
-        bundles: [],
-        sales: []
-      })));
+      setEncheres(prev => mergeAuctionList(auctionList, prev));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
