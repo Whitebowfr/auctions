@@ -79,7 +79,6 @@ const BillCustomizationDialog = ({
   }, [open, participant, auction]);
 
   const handleChange = (field: string, value: any) => {
-    console.log(field, value, customizations)
     setCustomizations({
       ...customizations,
       [field]: value
