@@ -249,6 +249,7 @@ export const downloadPDF = (doc: jsPDF, filename: string) => {
  * @param {Array}  purchases
  * @param {Object} auction
  * @param {Object} customizations
+ * @param {Function} [onError] - called with a French message if the payment status could not be saved
  * @returns {Promise<void>}
  */
 export const generateAndDownloadBill = async (
@@ -256,7 +257,8 @@ export const generateAndDownloadBill = async (
   participationId: number,
   purchases: any[],
   auction: any,
-  customizations: BillCustomizations = {}
+  customizations: BillCustomizations = {},
+  onError?: (message: string) => void
 ) => {
   const doc = generateParticipantBill(participant, purchases, auction, customizations);
   // Callers may pass a Participation (client nested) or a bare client
@@ -270,7 +272,7 @@ export const generateAndDownloadBill = async (
   } catch (e) {
     console.error('[pdfUtils] Failed to mark participation as billed:', e);
     // The paper says PAYÉ: the user must know the database did not record it
-    window.alert('La facture a été téléchargée, mais le statut de paiement n’a pas pu être enregistré. Réessayez ou vérifiez la fiche participant.');
+    onError?.('La facture a été téléchargée, mais le statut de paiement n’a pas pu être enregistré. Réessayez ou vérifiez la fiche participant.');
   }
 };
 

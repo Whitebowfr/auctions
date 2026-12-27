@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { Client, Enchere, Lot, Participation, Sale, UnfinishedClient } from '../../../types';
 import { apiService } from '../services/api.ts';
 
@@ -16,9 +17,11 @@ export type AuctionContextValue = {
   clients: Client[];
   loading: boolean;
   error: string | null;
-  /** Last success notification (new object identity per call so repeats re-trigger the snackbar). */
-  notice: { text: string; nonce: number } | null;
-  notifySuccess: (text: string) => void;
+  /** Last notification (new object identity per call so repeats re-trigger the snackbar). */
+  notice: { text: string; severity: 'success' | 'error' | 'warning'; nonce: number } | null;
+  notify: (text: string, severity?: 'success' | 'error' | 'warning') => void;
+  /** Promise-based replacement for window.confirm. */
+  confirm: (message: string) => Promise<boolean>;
   loadEncheres: () => Promise<void>;
   loadSpecificEnchere: (id: number) => Promise<void>;
   addEnchere: (enchereData: Partial<Enchere>) => Promise<Enchere | void>;
@@ -69,8 +72,17 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; nonce: number } | null>(null);
-  const notifySuccess = (text: string) => setNotice(prev => ({ text, nonce: (prev?.nonce ?? 0) + 1 }));
+  const [notice, setNotice] = useState<{ text: string; severity: 'success' | 'error' | 'warning'; nonce: number } | null>(null);
+  const notify = (text: string, severity: 'success' | 'error' | 'warning' = 'success') =>
+    setNotice(prev => ({ text, severity, nonce: (prev?.nonce ?? 0) + 1 }));
+
+  // Promise-based confirm: one dialog, resolved by its buttons
+  const [confirmState, setConfirmState] = useState<{ message: string; resolve: (ok: boolean) => void } | null>(null);
+  const confirm = (message: string) => new Promise<boolean>(resolve => setConfirmState({ message, resolve }));
+  const closeConfirm = (ok: boolean) => {
+    confirmState?.resolve(ok);
+    setConfirmState(null);
+  };
   const handleError = (error: unknown, context = '') => {
     console.error(`${context}:`, error);
     setError(error instanceof Error ? error.message : 'An error occurred');
@@ -309,7 +321,8 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       loading,
       error,
       notice,
-      notifySuccess,
+      notify,
+      confirm,
 
       // New API-based methods
       loadEncheres,
@@ -329,6 +342,18 @@ export const AuctionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       deleteParticipant
     }}>
       {children}
+      <Dialog open={confirmState != null} onClose={() => closeConfirm(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Confirmation</DialogTitle>
+        <DialogContent>
+          <Typography>{confirmState?.message}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => closeConfirm(false)}>Annuler</Button>
+          <Button onClick={() => closeConfirm(true)} variant="contained" color="primary" autoFocus>
+            Confirmer
+          </Button>
+        </DialogActions>
+      </Dialog>
     </AuctionContext.Provider>
   );
 };

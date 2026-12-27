@@ -41,7 +41,7 @@ import { Client, ClientSummary } from '../../../../types.ts';
 
 const ClientsDirectory = () => {
   const navigate = useNavigate();
-  const { clients: globalParticipants, addOrUpdateClient, deleteClient, loading, notifySuccess } = useAuction();
+  const { clients: globalParticipants, addOrUpdateClient, deleteClient, loading, notify, confirm } = useAuction();
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const rowsPerPage = 10;
@@ -144,9 +144,9 @@ const ClientsDirectory = () => {
       }
     }
     if (failed > 0) {
-      window.alert(`${parsed.length - failed} acheteur(s) importé(s), ${failed} en échec (nom déjà utilisé ?). Le texte reste dans la zone.`);
+      notify(`${parsed.length - failed} acheteur(s) importé(s), ${failed} en échec (nom déjà utilisé ?). Le texte reste dans la zone.`, 'warning');
     } else {
-      notifySuccess(`${parsed.length} acheteur(s) importé(s).`);
+      notify(`${parsed.length} acheteur(s) importé(s).`);
       setBulkText('');
       setImportDialogOpen(false);
     }
@@ -154,7 +154,7 @@ const ClientsDirectory = () => {
   };
 
   const handleDeleteClient = async (client: Client) => {
-    if (!window.confirm(`Supprimer l'acheteur "${client.name}" ?`)) return;
+    if (!await confirm(`Supprimer l'acheteur "${client.name}" ?`)) return;
     try {
       await deleteClient(client.id);
       loadSummaries();

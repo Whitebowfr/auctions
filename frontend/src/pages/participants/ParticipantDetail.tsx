@@ -30,7 +30,7 @@ import styles from './ParticipantDetail.module.css';
 
 const ParticipantDetail = () => {
   const { auctionId, participantId } = useParams();
-  const { encheres, loadSpecificEnchere } = useAuction();
+  const { encheres, loadSpecificEnchere, notify } = useAuction();
 
   const auction = encheres.find(a => a.id === parseInt(auctionId!));
   const participant = (auction?.participants ?? []).find(p => p.client?.id === parseInt(participantId!));
@@ -93,7 +93,7 @@ const ParticipantDetail = () => {
       filteredPurchases = filterPurchasesForBill(purchaseDetails, customizations.selectedSaleIds);
       if (filteredPurchases.length === 0) {
         // No purchases selected — warn the user and abort
-        window.alert('Veuillez sélectionner au moins un lot à inclure dans la facture.');
+        notify('Veuillez sélectionner au moins un lot à inclure dans la facture.', 'warning');
         return;
       }
     }
@@ -110,7 +110,8 @@ const ParticipantDetail = () => {
       participationId,
       filteredPurchases,
       auction,
-      customizations
+      customizations,
+      (message) => notify(message, 'error')
     );
     // Reload the full enchere: loadEncheres() would drop participants from context
     await loadSpecificEnchere(parseInt(auctionId!));

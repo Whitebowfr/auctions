@@ -39,7 +39,7 @@ import styles from './AuctionManagement.module.css';
 
 const AuctionManagement = () => {
   const navigate = useNavigate();
-  const { encheres, addEnchere, deleteEnchere, loading, error, loadEncheres } = useAuction();
+  const { encheres, addEnchere, deleteEnchere, loading, error, loadEncheres, notify, confirm } = useAuction();
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState<{
     name: string;
@@ -103,7 +103,7 @@ const AuctionManagement = () => {
       setReportDialogOpen(false);
     } catch (e) {
       console.error('Failed to generate report:', e);
-      window.alert('Échec de la génération du PV. Voir la console pour détails.');
+      notify('Échec de la génération du PV. Voir la console pour détails.', 'error');
     }
   };
   // ─────────────────────────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ const AuctionManagement = () => {
                   color="error"
                   onClick={async (e) => {
                     e.stopPropagation();
-                    if (window.confirm('Supprimer cette vente et toutes les données associées ?')) {
+                    if (await confirm('Supprimer cette vente et toutes les données associées ?')) {
                       await deleteEnchere(enchere.id);
                     }
                   }}

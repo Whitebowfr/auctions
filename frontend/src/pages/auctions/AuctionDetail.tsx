@@ -49,7 +49,7 @@ const AuctionDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading, notifySuccess } = useAuction();
+  const { encheres, setCurrentEnchere, addBundle, updateBundle, deleteBundle, addParticipant, deleteParticipant, addSale, clients, loadEncheres, loadSpecificEnchere, loading, notify, confirm } = useAuction();
   const auction = encheres.find((a: Enchere) => a.id === parseInt(id!));
 
   // Determine initial tab from query param (?tab=participants) or default to 0 (Lots)
@@ -318,12 +318,12 @@ const AuctionDetail = () => {
     // Clearing the select on a sold lot means unsell it (the controlled value
     // would otherwise snap back to the database on blur)
     if (!participant) {
-      if (lot?.soldToId != null && window.confirm('Retirer l’adjudication de ce lot ?')) {
+      if (lot?.soldToId != null && await confirm('Retirer l’adjudication de ce lot ?')) {
         setSubmitting(true);
         try {
           await apiService.unsellBundle(bundleId);
           await loadSpecificEnchere(auction.id);
-          notifySuccess('Adjudication retirée.');
+          notify('Adjudication retirée.');
         } catch (e) {
           // handled by context
         } finally {
@@ -335,7 +335,7 @@ const AuctionDetail = () => {
     const participantId = participant.client!.id;
     // Re-adjuging to another buyer overwrites the previous sale: always confirm
     if (participantId && lot?.soldToId != null && lot.soldToId !== participantId
-      && !window.confirm("Ce lot est déjà adjugé à un autre acheteur. Remplacer l'adjudication ?")) {
+      && !await confirm("Ce lot est déjà adjugé à un autre acheteur. Remplacer l'adjudication ?")) {
       return;
     }
     setBundleBuyers(prev => ({ ...prev, [bundleId]: participantId }));
@@ -503,7 +503,7 @@ const AuctionDetail = () => {
                               size="small"
                               color="error"
                               onClick={async () => {
-                                if (window.confirm('Supprimer ce lot ?')) {
+                                if (await confirm('Supprimer ce lot ?')) {
                                   await deleteBundle(b.id);
                                 }
                               }}
@@ -638,7 +638,7 @@ const AuctionDetail = () => {
                         size="small"
                         color="error"
                         onClick={async () => {
-                          if (window.confirm('Retirer ce participant de cette vente ?')) {
+                          if (await confirm('Retirer ce participant de cette vente ?')) {
                             await deleteParticipant(auction.id, p.client!.id);
                           }
                         }}
@@ -694,17 +694,17 @@ const AuctionDetail = () => {
             onClick={async () => {
               if (!transferTargetId) return;
               if (transferTargetId === auction.id) {
-                window.alert('La vente de destination ne peut pas être la même que la vente source.');
+                notify('La vente de destination ne peut pas être la même que la vente source.', 'warning');
                 return;
               }
               // Double-check the target exists
               const targetAuction = encheres.find(a => a.id === transferTargetId);
               if (!targetAuction) {
-                window.alert('Vente de destination invalide.');
+                notify('Vente de destination invalide.', 'error');
                 return;
               }
 
-              const ok = window.confirm(`Les participants de la vente de destination (${targetAuction.name}) seront remplacés par ceux de la vente source. Continuer ?`);
+              const ok = await confirm(`Les participants de la vente de destination (${targetAuction.name}) seront remplacés par ceux de la vente source. Continuer ?`);
               if (!ok) return;
 
               try {
@@ -713,11 +713,11 @@ const AuctionDetail = () => {
                 const result = await apiService.transferParticipants(auction.id, transferTargetId);
                 // Reload THIS sale: loadEncheres() would blank participants/bundles in context
                 await loadSpecificEnchere(auction.id);
-                notifySuccess(`${result.transferred} participant(s) transféré(s).`);
+                notify(`${result.transferred} participant(s) transféré(s).`);
                 setTransferDialogOpen(false);
               } catch (e) {
                 console.error('Transfer failed', e);
-                window.alert('Échec du transfert. Voir la console pour détails.');
+                notify('Échec du transfert. Voir la console pour détails.', 'error');
               } finally {
                 setTransfering(false);
               }
