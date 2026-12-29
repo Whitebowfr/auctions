@@ -2,20 +2,12 @@
   height: 100%;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: box-shadow 0.2s ease;
 }
 
 .modernCard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-}
-
-.cardImage {
-  height: 160px;
-  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.09);
 }
 
 .cardContent {
@@ -27,17 +19,6 @@
   font-size: 1rem;
   font-weight: 600;
   margin-bottom: 8px;
-}
-
-.cardDescription {
-  font-size: 0.8rem;
-  color: #64748b;
-  margin-bottom: 8px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .chipContainer {
@@ -52,16 +33,6 @@
   height: 24px;
 }
 
-.priceText {
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.soldPrice {
-  color: #10b981;
-  font-weight: 500;
-}
-
 .cardActions {
   padding: 8px;
   display: flex;
@@ -71,19 +42,4 @@
 .actionButton {
   text-transform: none;
   font-size: 0.8rem;
-}
-
-.bundleNumber {
-  color: #3b82f6;
-  font-weight: bold;
-  margin-right: 4px;
-}
-
-.bundleNumberBadge {
-  position: absolute !important;
-  top: 8px !important;
-  right: 8px !important;
-  z-index: 1 !important;
-  font-weight: bold !important;
-  opacity: 0.9 !important;
 }

@@ -1,0 +1,40 @@
+.header {
+  margin-bottom: 24px;
+}
+
+.titleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.title {
+  font-weight: 700 !important;
+  font-size: 2.25rem !important;
+  color: #1c1917;
+  letter-spacing: -0.025em;
+}
+
+.avatar {
+  width: 64px !important;
+  height: 64px !important;
+  font-size: 2rem !important;
+  background-color: #8b2635 !important;
+  color: white !important;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .title {
+    font-size: 1.75rem !important;
+  }
+}

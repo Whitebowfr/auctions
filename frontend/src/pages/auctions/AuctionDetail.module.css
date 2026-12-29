@@ -1,0 +1,47 @@
+.container {
+  padding: 24px 0;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.tabsContainer {
+  border-radius: 12px !important;
+  border: 1px solid #e7e5e4;
+  background-color: #f7f6f4;
+  margin-bottom: 24px;
+}
+
+.filterBar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* Tiny transient confirmation after an inline table edit is saved */
+.saveHint {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1c1917;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1500;
+  animation: saveHintIn 0.15s ease-out;
+}
+
+@keyframes saveHintIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}

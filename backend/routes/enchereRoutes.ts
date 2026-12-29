@@ -1,0 +1,32 @@
+import express from 'express'
+const router = express.Router();
+import { asyncHandler } from '../middleware/asyncHandler.ts';
+import {
+  getEncheresList,
+  getEnchereById,
+  createEnchere,
+  updateEnchere,
+  deleteEnchere
+} from '../controllers/enchereController.ts';
+import { createLot } from '../controllers/lotController.ts';
+
+// GET /api/encheres
+router.get('/', asyncHandler(getEncheresList));
+
+// GET /api/encheres/:id
+router.get('/:id', asyncHandler(getEnchereById));
+
+// POST /api/encheres
+router.post('/', asyncHandler(createEnchere));
+
+// PUT /api/encheres/:id
+router.put('/:id', asyncHandler(updateEnchere));
+
+// DELETE /api/encheres/:id
+router.delete('/:id', asyncHandler(deleteEnchere));
+
+
+// POST /api/encheres/:enchereId/lots
+router.post('/:enchereId/lots', asyncHandler(createLot));
+
+export default router;

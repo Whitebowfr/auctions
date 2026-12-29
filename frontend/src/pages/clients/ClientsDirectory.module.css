@@ -4,28 +4,14 @@
   margin: 0 auto;
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 32px;
-}
-
-.title {
-  font-weight: 700 !important;
-  font-size: 2.25rem !important;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
 .searchField {
   width: 300px;
 }
 
 .statsCard {
   margin-bottom: 32px;
-  border-radius: 16px !important;
-  border: 1px solid #e2e8f0;
+  border-radius: 12px !important;
+  border: 1px solid #e7e5e4;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
   overflow: hidden;
 }
@@ -33,15 +19,8 @@
 .statsContainer {
   display: flex;
   justify-content: space-between;
+  gap: 16px;
   margin-top: 16px;
-}
-
-.statItem {
-  text-align: center;
-  flex: 1;
-  padding: 12px;
-  border-radius: 8px;
-  background-color: #f8fafc;
 }
 
 .clientCell {
@@ -51,13 +30,13 @@
 }
 
 .clientAvatar {
-  background-color: #3b82f6 !important;
+  background-color: #8b2635 !important;
   color: white !important;
 }
 
 .clientName {
   font-weight: 600 !important;
-  color: #1e293b;
+  color: #292524;
 }
 
 .contactInfo {
@@ -80,14 +59,7 @@
 .moneyText {
   font-weight: 600 !important;
   color: #047857;
-}
-
-.viewButton {
-  text-transform: none !important;
-  font-weight: 500 !important;
-  color: #3b82f6 !important;
-  border-color: #3b82f6 !important;
-  border-radius: 8px !important;
+  font-variant-numeric: tabular-nums;
 }
 
 .paginationContainer {
@@ -101,16 +73,10 @@
 }
 
 @media (max-width: 960px) {
-  .header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-  
   .searchField {
     width: 100%;
   }
-  
+
   .statsContainer {
     flex-direction: column;
     gap: 12px;

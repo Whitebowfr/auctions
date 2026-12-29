@@ -1,0 +1,27 @@
+.flat {
+  flex: 1;
+  text-align: center;
+  padding: 16px 12px;
+  border-radius: 8px;
+  background-color: #f7f6f4;
+}
+
+.raised {
+  text-align: center;
+  padding: 24px 16px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #e7e5e4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.value {
+  font-weight: 700 !important;
+  color: #1c1917;
+}
+
+.label {
+  color: #57534e;
+  font-weight: 500;
+  margin-top: 4px;
+}

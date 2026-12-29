@@ -1,7 +1,7 @@
 .header {
-  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%) !important;
+  background: #8b2635 !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.15) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12) !important;
 }
 
 .toolbar {
@@ -29,7 +29,6 @@
   align-items: center;
   justify-content: center;
   margin-right: 16px;
-  backdrop-filter: blur(10px);
   font-size: 20px;
 }
 
@@ -62,7 +61,7 @@
   font-weight: 500 !important;
   position: relative;
   background: transparent;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .navButton:hover {
@@ -71,7 +70,6 @@
 
 .navButton.active {
   background: rgba(255, 255, 255, 0.15) !important;
-  backdrop-filter: blur(10px);
 }
 
 .navButton.active::after {

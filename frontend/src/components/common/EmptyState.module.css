@@ -1,0 +1,26 @@
+.block {
+  text-align: center;
+  padding: 64px 24px;
+}
+
+.compact {
+  text-align: center;
+  padding: 32px 16px;
+}
+
+.icon {
+  display: flex;
+  justify-content: center;
+  color: #d6d3d1;
+  margin-bottom: 12px;
+}
+
+.title {
+  color: #57534e;
+  font-weight: 600;
+}
+
+.description {
+  color: #a8a29e;
+  margin-top: 4px;
+}
