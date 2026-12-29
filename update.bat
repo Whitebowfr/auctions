@@ -18,19 +18,38 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [1/2] Recuperation des dernieres modifications (git pull)...
+REM Si des fichiers ont ete ajoutes ou modifies dans le depot (fichiers
+REM deplaces par erreur, retouches...), on les met de cote pour que la
+REM mise a jour ne puisse pas etre bloquee. Ils restent recuperables
+REM avec "git stash list" puis "git stash pop".
+echo [1/3] Verification des fichiers locaux...
+git status --porcelain | findstr . >nul
+if errorlevel 1 goto :pull
+echo    Des fichiers ont ete ajoutes ou modifies : mise de cote
+echo    automatique (git stash) pour ne pas bloquer la mise a jour.
+git stash push -u -m "sauvegarde automatique update.bat"
+if errorlevel 1 (
+    echo [ERREUR] Impossible de mettre les fichiers locaux de cote.
+    pause
+    exit /b 1
+)
+echo    Fichiers mis de cote. Pour les recuperer plus tard :
+echo    git stash list   puis   git stash pop
+
+:pull
+echo.
+echo [2/3] Recuperation des dernieres modifications (git pull)...
 git pull
 if errorlevel 1 (
     echo.
     echo [ERREUR] Le "git pull" a echoue : le depot est peut-etre
-    echo en conflit ou inaccessible. Corrigez le probleme, puis
-    echo relancez ce script.
+    echo inaccessible. Verifiez la connexion, puis relancez ce script.
     pause
     exit /b 1
 )
 
 echo.
-echo [2/2] Mise a jour des dependances du backend...
+echo [3/3] Mise a jour des dependances du backend...
 pushd backend
 call npm install --omit=dev
 if errorlevel 1 (
@@ -47,4 +66,5 @@ echo    Mise a jour terminee avec succes.
 echo    Lancez start.bat pour demarrer l'application.
 echo ============================================================
 echo.
-pause
+pause
+exit /b 0
