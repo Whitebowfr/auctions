@@ -31,7 +31,8 @@ export const addParticipant = (req: Request<AddParticipantParams>, res: Response
   }
 
   // Allow providing an explicit participation ID for transfer operations
-  const insertObj: Partial<Participation> = { client, localNumber, enchereId, notes, paid: PaymentStatus.Unpaid };
+  // Only the client id is stored; the client object is resolved on read
+  const insertObj: Partial<Participation> = { clientId: Number(clientId), localNumber, enchereId, notes, paid: PaymentStatus.Unpaid };
   // An explicit id is used for transfer operations: it must be free, else the
   // insert would silently renumber it and the caller would move the wrong row
   if (participationId !== undefined && participationId !== null) {

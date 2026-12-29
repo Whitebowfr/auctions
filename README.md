@@ -53,7 +53,9 @@ l'ancienne interface.
 - `backend/` — Express + `tsx` (ESM, imports avec extension `.ts`). Pas de base de
   données : un fichier JSON unique (`backend/data/db.backup.json`, nom historique).
   `db.ts` met en cache en mémoire et réécrit le fichier de façon atomique
-  (tmp + rename) à chaque écriture. Migration automatique au démarrage via
+  (tmp + rename) à chaque écriture. Les lignes `participation` ne stockent que
+  `clientId` : l'objet `client` des réponses API est résolu depuis la table
+  `clients` au chargement (jamais persisté, pour ne pas devenir périmé). Migration automatique au démarrage via
   `DB_VERSION` (les vieilles données en snake_case sont normalisées en camelCase
   au chargement). `DATA_DIR` (env) surcharge le dossier de données — les tests
   l'utilisent pour isoler leur base.

@@ -78,11 +78,31 @@ describe('db module', () => {
     assert.ok(reloaded.clients.some(c => c.name === 'Client Persistant'));
   });
 
-  it('REGRESSION: keeps participation notes (they used to be dropped by normalize)', () => {
+  it('REGRESSION: participation notes (they used to be dropped by normalize)', () => {
     const enchere = db.insert('encheres', { name: 'VENTE NOTES', date: '2026-01-01' });
     const client = db.insert('clients', { name: 'Client Notes' });
     const participation = db.insert('participation', { enchereId: enchere.id, clientId: client.id, localNumber: 1, notes: 'VIP' });
     assert.equal(db.getById('participation', participation.id!)?.notes, 'VIP');
+  });
+
+  it('REGRESSION: participation rows store clientId only, never an embedded client copy', () => {
+    const enchere = db.insert('encheres', { name: 'VENTE STOCKAGE', date: '2026-01-01' });
+    const client = db.insert('clients', { name: 'Client Stockage' });
+    db.insert('participation', { enchereId: enchere.id, clientId: client.id, localNumber: 1 });
+    const stored = JSON.parse(readFileSync(db.BACKUP_FILE, 'utf8'));
+    const row = stored.participation.find((p: any) => p.enchereId === enchere.id);
+    assert.equal(row.clientId, client.id);
+    assert.equal('client' in row, false, 'the embedded client copy must not be stored');
+  });
+
+  it('REGRESSION: the participation client follows the clients table, not a stale copy', () => {
+    const enchere = db.insert('encheres', { name: 'VENTE FRAIS', date: '2026-01-01' });
+    const client = db.insert('clients', { name: 'Avant Modification', phone: '0600000000' });
+    db.insert('participation', { enchereId: enchere.id, clientId: client.id, localNumber: 2 });
+    db.update('clients', client.id, { name: 'Apres Modification', phone: '0611111111' });
+    const p = db.getAll('participation').find(x => x.enchereId === enchere.id)!;
+    assert.equal(p.client?.name, 'Apres Modification');
+    assert.equal(p.client?.phone, '0611111111');
   });
 
   it('REGRESSION: a corrupted store throws instead of being replaced by empty defaults', () => {
