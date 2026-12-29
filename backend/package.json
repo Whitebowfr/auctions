@@ -14,12 +14,12 @@
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.22.2"
+    "express": "^4.22.2",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "tsx": "^4.23.16"
+    "@types/express": "^5.0.6"
   },
   "keywords": [
     "auction",

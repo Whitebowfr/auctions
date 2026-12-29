@@ -25,6 +25,29 @@ backend doit tourner en parallèle.
 
 Windows : `start.bat` lance le serveur et ouvre le navigateur.
 
+## Déploiement sur le PC client (Windows)
+
+Le PC client n'a besoin que de Node LTS, de git, et d'un checkout **sparse** du
+dépôt — pas de la toolchain frontend. Le frontend compilé (`backend/public/`)
+est commité dans le dépôt à des fins de déploiement.
+
+Installation initiale (une seule fois) :
+
+```powershell
+git clone --filter=blob:none --sparse git@github.com:Whitebowfr/auctions.git
+cd auctions
+git sparse-checkout set /backend /types.ts /start.bat /update.bat
+cd backend ; npm install --omit=dev
+```
+
+Ensuite : `start.bat` pour lancer, `update.bat` pour mettre à jour
+(`git pull` + `npm install --omit=dev`). Les données (`backend/data/`) sont
+localles et gitignorées : un pull ne les touche jamais.
+
+**Avant de fusionner dans `master`** (version déployée chez le client) :
+`npm run build` puis commiter `backend/public/`, sinon le client gardera
+l'ancienne interface.
+
 ## Architecture
 
 - `backend/` — Express + `tsx` (ESM, imports avec extension `.ts`). Pas de base de
@@ -74,8 +97,8 @@ Windows : `start.bat` lance le serveur et ouvre le navigateur.
 
 ## Branches
 
-`dev` est la branche de travail ; `master` est figée sur une ancienne version
-pré-TypeScript. Travailler sur `dev`.
+`dev` est la branche de travail ; `master` porte la version déployée sur le PC
+du client. Travailler sur `dev`, fusionner dans `master` à chaque livraison.
 
 ## Idées en attente
 

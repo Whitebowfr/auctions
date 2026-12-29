@@ -10,7 +10,7 @@ REM Premiere execution : installer les dependances du backend
 if not exist backend\node_modules (
     echo Dependances absentes : installation en cours, patientez...
     pushd backend
-    call npm install
+    call npm install --omit=dev
     if errorlevel 1 (
         echo.
         echo [ERREUR] L'installation des dependances a echoue.
