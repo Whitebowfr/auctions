@@ -10,7 +10,10 @@ const DATA_DIR = process.env.DATA_DIR
 const DATA_FILE = path.join(DATA_DIR, 'db.json');
 const BACKUP_FILE = path.join(DATA_DIR, 'db.backup.json');
 
-const DB_VERSION = 2.2;
+// 2.3: participation rows store clientId only; the embedded client copy is
+// resolved from the clients table on load and stripped on write (it went stale
+// whenever a client was edited). Bumping rewrites existing stores once.
+const DB_VERSION = 2.3;
 
 // Keep test output clean: db.ts logs progress on every load/migration otherwise
 const isTest = process.env.NODE_ENV === 'test';
@@ -145,7 +148,11 @@ const normalizeLot = (lot: any): LotRow => {
 };
 
 const normalizeParticipation = (participation: any, clientById: Map<number, ClientRow>): ParticipationRow => {
-  const client = resolveClient(participation?.client, clientById) || clientById.get(toNumber(getValue(participation, 'clientId', 'client_id')));
+  // The clients table is the source of truth; an embedded copy is only a
+  // fallback for rows that predate clientId references. The resolved client is
+  // attached at read time (withResolvedClient), never stored.
+  const clientIdValue = toNumber(getValue(participation, 'clientId', 'client_id'));
+  const client = clientById.get(clientIdValue) || resolveClient(participation?.client, clientById);
   const localNumberValue = getValue(participation, 'localNumber', 'local_number');
   // Legacy stores kept a boolean: true = paid, false = no bill was issued
   const paidValue = participation?.paid;
@@ -153,7 +160,6 @@ const normalizeParticipation = (participation: any, clientById: Map<number, Clie
     id: toNumber(participation?.id),
     enchereId: toNumber(getValue(participation, 'enchereId', 'enchere_id')),
     clientId: client?.id,
-    client: client || normalizeClient(participation?.client),
     // Keep null/absent as absent: toNumber(null) would store 0 and collide
     localNumber: localNumberValue == null ? undefined : toNumber(localNumberValue),
     notes: participation?.notes,
@@ -161,6 +167,13 @@ const normalizeParticipation = (participation: any, clientById: Map<number, Clie
     created_at: participation?.created_at,
     participationId: toNumber(getValue(participation, 'participationId', 'participation_id') ?? 0) || undefined
   };
+};
+
+// Read shape: participation rows carry the client resolved from the clients
+// table, so callers always see current data and the cache never holds copies
+const withResolvedClient = (rows: ParticipationRow[], db: db_struct): ParticipationRow[] => {
+  const clientById = new Map(db.clients.map(client => [client.id, client]));
+  return rows.map(p => ({ ...p, client: p.clientId != null ? clientById.get(p.clientId) : undefined }));
 };
 
 const normalizeDb = (data: raw_db_struct): db_struct => {
@@ -183,13 +196,21 @@ const readBackupDb = (): raw_db_struct => {
   return JSON.parse(raw || JSON.stringify(DEFAULT_DB)) as raw_db_struct;
 };
 
+// Storage shape: participation rows reference clients by id only. The `client`
+// object on in-memory rows is resolved at load and must never be written back,
+// or it goes stale as soon as a client is edited.
+const toStorage = (db: db_struct): db_struct => ({
+  ...db,
+  participation: db.participation.map(({ client, ...rest }) => rest)
+});
+
 const writeBackupDb = (db: db_struct) => {
   // Atomic write + fsync: a crash mid-write, or a power loss after the rename,
   // must never leave a truncated store behind
   const tmpFile = `${BACKUP_FILE}.tmp`;
   const fd = fs.openSync(tmpFile, 'w');
   try {
-    fs.writeFileSync(fd, JSON.stringify(db, null, 2));
+    fs.writeFileSync(fd, JSON.stringify(toStorage(db), null, 2));
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
@@ -245,7 +266,11 @@ const loadDbInternal = (): migrated_db_struct => {
   }
 };
 
-const loadData = (): db_struct => cloneDb(loadDbInternal());
+const loadData = (): db_struct => {
+  const db = cloneDb(loadDbInternal());
+  db.participation = withResolvedClient(db.participation, db);
+  return db;
+};
 
 /**
  * Persists `data` and adopts it as the new in-memory cache.
@@ -254,7 +279,8 @@ const loadData = (): db_struct => cloneDb(loadDbInternal());
 const saveData = (data: db_struct) => {
   const migrated: migrated_db_struct = { ...data, version: DB_VERSION };
   writeBackupDb(migrated);
-  cachedDb = migrated;
+  // The cache keeps the storage shape: resolved clients are attached at read time
+  cachedDb = toStorage(migrated) as migrated_db_struct;
   cachedMtimeMs = fs.statSync(BACKUP_FILE).mtimeMs;
 };
 
@@ -267,11 +293,19 @@ const nextId = (items: { id?: number }[]) => {
 // --- Reads: served from the in-memory cache, cloning only the requested rows ---
 
 const getAll = <K extends keyof db_tables>(table: K): db_tables[K] => {
-  return (loadDbInternal()[table] || []).map(cloneRow) as db_tables[K];
+  const db = loadDbInternal();
+  const rows = db[table] || [];
+  return (table === 'participation'
+    ? withResolvedClient(rows as ParticipationRow[], db)
+    : rows.map(cloneRow)) as db_tables[K];
 };
 
 const getById = <K extends keyof db_tables>(table: K, id: number): db_row<K> | undefined => {
-  const row = (loadDbInternal()[table] || []).find(i => i.id === Number(id));
+  const db = loadDbInternal();
+  if (table === 'participation') {
+    return withResolvedClient(db.participation || [], db).find(i => i.id === Number(id)) as db_row<K> | undefined;
+  }
+  const row = (db[table] || []).find(i => i.id === Number(id));
   return row ? cloneRow(row) as db_row<K> : undefined;
 };
 
@@ -301,7 +335,11 @@ const insert = <K extends keyof db_tables>(table: K, obj: any): db_row<K> => {
 
   items.push(record as db_row<K>);
   saveData(db);
-  return cloneRow(record) as db_row<K>;
+  // API responses carry the resolved client; the stored row stays id-only
+  const resolved = table === 'participation'
+    ? withResolvedClient([record as ParticipationRow], db)[0]
+    : cloneRow(record);
+  return resolved as db_row<K>;
 };
 
 const update = <K extends keyof db_tables>(table: K, id: number, updates: any): db_row<K> | null => {
@@ -314,7 +352,10 @@ const update = <K extends keyof db_tables>(table: K, id: number, updates: any): 
   items[idx] = normalizeRecord(table, { ...items[idx], ...updates, id: Number(id) }, clientById) as db_row<K>;
 
   saveData(db);
-  return cloneRow(items[idx]) as db_row<K>;
+  const resolved = table === 'participation'
+    ? withResolvedClient([items[idx] as ParticipationRow], db)[0]
+    : cloneRow(items[idx]);
+  return resolved as db_row<K>;
 };
 
 const remove = <K extends keyof db_tables>(table: K, id: number) => {

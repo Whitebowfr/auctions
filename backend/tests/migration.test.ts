@@ -1,5 +1,5 @@
 /**
- * Regression tests for the v1 -> v2.2 migration path used by legacy installs
+ * Regression tests for the v1 -> v2.3 migration path used by legacy installs
  * (the old JS backend wrote its data to db.json, snake_case, no camelCase).
  * Runs in its own process with its own DATA_DIR, like every test file here.
  */
@@ -27,7 +27,7 @@ const db = (await import('../db.ts')).default;
 describe('legacy v1 adoption and migration', () => {
   it('adopts db.json as the store and migrates it to the current version', () => {
     const loaded = db.loadData();
-    assert.equal(loaded.version, 2.2);
+    assert.equal(loaded.version, 2.3);
 
     assert.equal(loaded.clients.length, 1);
     assert.equal(loaded.clients[0].name, 'Legacy Client');
@@ -52,7 +52,7 @@ describe('legacy v1 adoption and migration', () => {
     assert.ok(!existsSync(path.join(dataDir, 'db.json')), 'db.json must be gone');
     assert.ok(existsSync(path.join(dataDir, 'db.legacy.json')), 'legacy copy kept for safety');
     const store = JSON.parse(readFileSync(db.BACKUP_FILE, 'utf8'));
-    assert.equal(store.version, 2.2, 'the store on disk is migrated');
+    assert.equal(store.version, 2.3, 'the store on disk is migrated');
   });
 
   it('writes land in the migrated store', () => {
